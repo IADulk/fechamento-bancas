@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fechamento de Bancas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#111113">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* VOICE: ferramenta de trabalho, moderna e minimalista — silêncio visual, números em destaque
+   IDEA: um painel de controle limpo, como um app financeiro atual
+   PICTURE: a tabela de pagamento e o painel de pendências, sem molduras pesadas
+   COLOUR and TYPE: neutros quase brancos, tinta quase preta como cor principal; vermelho só no que bloqueia, verde no pago; Inter em tudo
+   LAYOUT: menu lateral fino, conteúdo amplo; abaixo de 900px o menu vira barra no topo */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f6f7,#0e0f11);--surf:light-dark(#ffffff,#17181b);--ink:light-dark(#111113,#ededef);--mute:light-dark(#71717a,#8f8f98);
+--line:light-dark(#ececee,#26272b);--soft:light-dark(#f4f4f5,#1f2024);--hov:light-dark(#fafafa,#1b1c20);
+--red:light-dark(#dc2626,#f87171);--redbg:light-dark(#fef2f2,#2a1414);--amb:light-dark(#b45309,#fbbf24);--ambbg:light-dark(#fffbeb,#262010);
+--grn:light-dark(#15803d,#4ade80);--grnbg:light-dark(#f0fdf4,#10231a);--blue:light-dark(#2563eb,#60a5fa);--blubg:light-dark(#eff6ff,#111c2e);
+--sh:light-dark(0 1px 2px rgba(16,16,20,.04),0 0 0 1px #26272b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","tnum"}
+h1,h2,h3{font-weight:600;letter-spacing:-.02em;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(24px,2.6vw,30px)}h2{font-size:19px}h3{font-size:15px}
+a{color:var(--blue);text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:8px 12px;min-height:40px;transition:border-color .15s}
+input:hover,select:hover{border-color:var(--mute)}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:500;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--soft)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.pri{background:var(--ink);color:var(--surf);border-color:var(--ink)}.btn.pri:hover{opacity:.88}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.sm{min-height:32px;padding:4px 11px;font-size:13px;border-radius:8px}
+.btn.lnk{border:0;background:none;color:var(--mute);padding:4px 6px;min-height:32px}.btn.lnk:hover{color:var(--ink);background:none}
+.layout{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px;padding:22px 14px;border-right:1px solid var(--line);background:var(--surf)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;padding:0 8px;letter-spacing:-.01em}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--surf);display:grid;place-items:center;font-size:13px;font-weight:700}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{flex:none;padding:8px 10px;border-radius:8px;color:var(--mute);font-weight:500}
+.nav a:hover{color:var(--ink);background:var(--soft)}.nav a.on{color:var(--ink);background:var(--soft)}
+.who{margin-top:auto;display:grid;gap:8px;color:var(--mute);font-size:12px;padding:0 4px}
+.who select{font-size:13px;min-height:34px}
+.demo{background:var(--ambbg);color:var(--amb);padding:9px clamp(16px,3vw,40px);font-size:13px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border-bottom:1px solid var(--line)}
+.demo .btn{background:transparent;border-color:currentColor;color:inherit}
+.wrap{padding:32px clamp(16px,3vw,40px) 64px;max-width:1480px}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border-right:0;border-bottom:1px solid var(--line)}
+ .nav{flex-direction:row;order:3;flex-basis:100%;overflow-x:auto}.who{margin:0 0 0 auto;grid-auto-flow:column;align-items:center}.who>span{display:none}}
+.head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+.head .sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--soft);color:var(--mute)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-aberto{background:var(--ambbg);color:var(--amb)}.p-aprovado{background:var(--blubg);color:var(--blue)}.p-pago{background:var(--grnbg);color:var(--grn)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr);gap:12px;margin-bottom:24px}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.big{grid-column:1/-1}}
+.kpi{background:var(--surf);border-radius:14px;padding:16px 18px;box-shadow:var(--sh)}
+.kpi span{color:var(--mute);font-size:13px}.kpi b{display:block;margin-top:4px;font-size:22px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.kpi.big{background:var(--ink);color:var(--surf)}.kpi.big span{color:inherit;opacity:.65}.kpi.big b{font-size:clamp(24px,2.4vw,30px)}
+.dov{position:fixed;inset:0;background:rgba(10,10,12,.28);z-index:40;display:flex;justify-content:flex-end}
+.drawer{width:min(460px,100%);height:100%;overflow:auto;background:var(--bg);padding:20px;box-shadow:-12px 0 40px rgba(0,0,0,.15)}
+.drawer .card>h3{display:none}.drawer .card{margin-bottom:14px}
+@media(prefers-reduced-motion:no-preference){.drawer{animation:dr .2s ease-out}@keyframes dr{from{transform:translateX(24px);opacity:.6}}}
+.side-col{display:grid;gap:20px;align-content:start}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media(max-width:1200px){.grid{grid-template-columns:minmax(0,1fr)}.aside{order:-1}}
+.card{background:var(--surf);border-radius:14px;box-shadow:var(--sh);overflow:hidden}
+.card>h3{padding:16px 18px 12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.card>h3 .small{font-weight:400;letter-spacing:0}
+.cbody{padding:4px 18px 18px}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mute);cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.on{border-color:var(--ink);background:var(--hov)}.drop b{color:var(--ink);font-weight:500}
+.pend{padding:12px 14px;border-radius:12px;margin-bottom:8px;font-size:13px;background:var(--soft)}
+.pend.r{background:var(--redbg)}.pend.y{background:var(--ambbg)}
+.pend .t{font-weight:500;margin-bottom:2px;display:flex;gap:8px;align-items:baseline}
+.pend.r .t::before,.pend.y .t::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--red);transform:translateY(-1px)}
+.pend.y .t::before{background:var(--amb)}
+.pend .d{color:var(--mute);font-size:12.5px}
+.pend .act{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.pend .act input,.pend .act select{min-height:32px;padding:4px 10px;font-size:13px;max-width:160px;border-radius:8px}
+.gl{font-size:12px;font-weight:500;color:var(--mute);margin:16px 0 8px}
+.gl:first-child{margin-top:4px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:500;white-space:nowrap;background:var(--surf);position:sticky;top:0}
+tbody tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:600;border-top:1px solid var(--line);background:var(--soft)}
+tr.bk{cursor:pointer;transition:background .1s}tr.bk:hover td{background:var(--hov)}
+tr.open td{background:var(--hov)}
+tr.det>td{padding:0;background:var(--hov)}
+.det-in{padding:6px 18px 20px 44px}
+.det-in table{font-size:13px;background:var(--surf);border-radius:10px;box-shadow:var(--sh)}
+.det-in h3{font-size:13px;color:var(--mute);font-weight:500}
+.warn{color:var(--red);font-weight:500;font-size:12px;white-space:nowrap}
+.muted{color:var(--mute)}.small{font-size:12.5px}
+.chip{display:inline-block;background:var(--soft);border-radius:6px;padding:1px 8px;font-size:12px;margin:2px 4px 2px 0}
+.scroll{overflow-x:auto}
+.form{display:grid;gap:12px}.form label{display:grid;gap:5px;font-size:13px;color:var(--mute)}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.ov{position:fixed;inset:0;background:rgba(10,10,12,.35);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:8vh 14px;z-index:50;overflow:auto}
+.mod{background:var(--surf);border-radius:16px;max-width:520px;width:100%;padding:24px;box-shadow:0 24px 64px rgba(0,0,0,.18)}
+.mod h2{margin-bottom:14px}.mod p{margin:0 0 12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surf);padding:10px 16px;border-radius:10px;z-index:60;max-width:90vw;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.toast.err{background:var(--red);color:#fff}
+.login{max-width:380px;margin:12vh auto;padding:0 16px}.login .brand{padding:0;margin-bottom:28px}
+.bar{height:6px;background:var(--ink);border-radius:99px;opacity:.85}
+.ok{color:var(--grn);font-weight:500}
+input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--grn);cursor:pointer}
+.price{width:96px;text-align:right}
+details summary{cursor:pointer;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}.stack tr.bk,.stack tr.tot{border-bottom:1px solid var(--line)}.det-in{padding:6px 10px 16px}}
+@media(prefers-reduced-motion:no-preference){.toast,.mod{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+
+/* Separação visual: cartões e botões com borda fina e sombra suave */
+:root{--sh:light-dark(0 1px 2px rgba(16,16,20,.06),0 0 0 1px #2a2b30);--sh2:light-dark(0 1px 2px rgba(16,16,20,.05),0 6px 20px -4px rgba(16,16,20,.10),0 0 0 1px #2a2b30);--bg:light-dark(#f2f2f4,#0b0c0e)}
+.card,.kpi{border:1px solid var(--line);box-shadow:var(--sh2)}
+.kpi.big{border-color:var(--ink)}
+.kpis{gap:16px;margin-bottom:28px}
+.head{margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.grid{gap:24px}.side-col{gap:24px}
+.card>h3{padding:18px 20px 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.cbody{padding:10px 20px 20px}
+.btn{box-shadow:0 1px 2px rgba(16,16,20,.08);border-color:light-dark(#e2e2e6,#2e2f34)}
+.btn:hover{box-shadow:0 2px 6px rgba(16,16,20,.10)}
+.btn.lnk,.btn.lnk:hover{box-shadow:none}
+.btn.pri{box-shadow:0 2px 6px rgba(16,16,20,.22)}
+input,select,textarea{box-shadow:inset 0 1px 2px rgba(16,16,20,.04)}
+.pend{border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,16,20,.05);margin-bottom:10px}
+.pend.r{border-color:light-dark(#fbd5d5,#4a1f1f)}.pend.y{border-color:light-dark(#fde9b8,#3d3214)}
+.side{box-shadow:1px 0 0 var(--line),4px 0 16px -8px rgba(16,16,20,.08)}
+.demo{box-shadow:0 1px 0 var(--line)}
+.det-in{padding:10px 20px 24px 44px}
+.det-in table{box-shadow:var(--sh2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.det-in h3{margin-top:16px!important}
+.mod{box-shadow:0 24px 64px rgba(0,0,0,.22),0 0 0 1px var(--line)}
+.drawer{background:var(--bg);border-left:1px solid var(--line)}
+.drawer .card{box-shadow:var(--sh2)}
+tr.tot td{border-top:2px solid var(--line)}
+.dov{background:rgba(10,10,12,.32)}
+@media(max-width:600px){.head{padding-bottom:16px;margin-bottom:20px}.kpis{gap:10px}.det-in{padding:8px 10px 16px}}
+
+/* Menu lateral recolhível e botões do rodapé do menu */
+.layout{transition:grid-template-columns .18s ease}
+.nav a{display:flex;align-items:center;gap:10px}
+.nav a svg,.navbtn svg,.colap svg{flex:none}
+.brand{position:relative}
+.colap{margin-left:auto;border:0;background:none;color:var(--mute);width:32px;height:32px;border-radius:8px;display:grid;place-items:center;cursor:pointer;flex:none}
+.colap:hover{background:var(--soft);color:var(--ink)}
+.navbtn{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--mute);padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:500;min-height:38px;text-align:left}
+.navbtn:hover{background:var(--soft);color:var(--ink)}
+.who>span.lbl{display:block;padding:0 10px 4px}
+.layout.mini{grid-template-columns:72px minmax(0,1fr)}
+.mini .side{padding:22px 10px;align-items:center}
+.mini .lbl{display:none!important}
+.mini .brand{flex-direction:column;gap:12px;padding:0}
+.mini .colap{margin:0}
+.mini .nav{width:100%}.mini .nav a,.mini .navbtn{justify-content:center;padding:10px 0}
+.mini .who{width:100%;padding:0}
+@media(max-width:900px){.colap{display:none}.layout.mini{grid-template-columns:minmax(0,1fr)}.mini .lbl{display:inline!important}.mini .side{padding:12px 14px;align-items:center}.mini .brand{flex-direction:row}
+ .who .navbtn{width:auto}.who>span.lbl{display:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<script src="config.js" onerror="this.remove()"></script>
+<div id="app"><div class="login"><h1>Fechamento de Bancas</h1><p class="muted">Carregando…</p></div></div>
+<script>
+{
+/* A conexão com o Supabase NÃO fica neste arquivo.
+   Ela vem do config.js, gerado na publicação pelo GitHub Actions a partir
+   dos segredos do repositório (veja o README). */
+const CONF = window.BANCAS_CONFIG || {};
+const SUPABASE_URL = CONF.url || '';
+const SUPABASE_ANON_KEY = CONF.key || '';
+try { const t = localStorage.getItem('bancas_tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+
+/* ---------- utilitários ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+const chave = (c,p) => n(c) + '|' + n(p);
+const num = v => { if (typeof v === 'number') return v; let s = String(v ?? '').replace(/[R$\s]/g,''); if (!s) return NaN; if (s.includes(',')) s = s.replace(/\./g,'').replace(',', '.'); return parseFloat(s); };
+const brl = v => (+v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const fq = v => (+v || 0).toLocaleString('pt-BR', {maximumFractionDigits: 2});
+const fd = iso => iso ? String(iso).slice(0,10).split('-').reverse().join('/') : '';
+const hoje = () => new Date().toISOString().slice(0,10);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+const byNum = (a,b) => (a.numero ?? 9999) - (b.numero ?? 9999) || n(a.nome).localeCompare(n(b.nome));
+const tipoDesconta = t => t !== 'Extra';
+const TIPOS = ['Desconto','Frete','Vale','Vale-transporte','Adiantamento','Extra'];
+function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 6000 : 3200); }
+function modal(html) { closeModal(); const o = document.createElement('div'); o.className = 'ov'; o.id = 'ov'; o.innerHTML = '<div class="mod" role="dialog" aria-modal="true">' + html + '</div>'; o.addEventListener('click', e => { if (e.target === o) closeModal(); }); document.body.appendChild(o); const f = o.querySelector('input,select,textarea,button'); f && f.focus(); }
+function closeModal() { $('#ov')?.remove(); }
+const val = id => document.getElementById(id)?.value ?? '';
+
+/* ---------- camada de dados: memória (demo) ou Supabase ---------- */
+function MemStore(db) {
+  const T = t => (db[t] ||= []);
+  const match = (r, q) => Object.entries(q.eq || {}).every(([k,v]) => v === null ? r[k] == null : r[k] === v) && Object.entries(q.in || {}).every(([k,arr]) => arr.includes(r[k]));
+  return {
+    demo: true, db,
+    async sel(t, q = {}) { return T(t).filter(r => match(r, q)).map(r => ({...r})); },
+    async ins(t, rows) { const out = rows.map(r => ({id: uid(), ...r})); T(t).push(...out.map(r => ({...r}))); return out; },
+    async upd(t, id, patch) { const r = T(t).find(x => x.id === id); if (r) Object.assign(r, patch); },
+    async updWhere(t, eq, patch) { T(t).filter(r => match(r, {eq})).forEach(r => Object.assign(r, patch)); },
+    async del(t, id) { db[t] = T(t).filter(r => r.id !== id); },
+    async rpc(name, args) {
+      if (name === 'reconhecer_bancas') return T('banca_apelidos').filter(a => args.nomes.includes(a.apelido_norm)).map(a => ({apelido_norm: a.apelido_norm, banca_id: a.banca_id, banca_nome: T('bancas').find(b => b.id === a.banca_id)?.nome}));
+      return [];
+    }
+  };
+}
+function SupaStore(sb) {
+  const chk = ({data, error}) => { if (error) throw new Error(error.message); return data; };
+  const filt = (r, q) => { for (const [k,v] of Object.entries(q.eq || {})) r = v === null ? r.is(k, null) : r.eq(k, v); return r; };
+  return {
+    demo: false, sb,
+    async sel(t, q = {}) {
+      const ins = Object.entries(q.in || {});
+      if (ins.length) { // divide listas grandes em blocos
+        const [k, arr] = ins[0]; let out = [];
+        for (let i = 0; i < arr.length; i += 150) out = out.concat(await this.sel(t, {eq: q.eq, in2: [k, arr.slice(i, i + 150)]}));
+        return out;
+      }
+      let out = [], from = 0;
+      for (;;) {
+        let r = filt(sb.from(t).select('*'), q);
+        if (q.in2) r = r.in(q.in2[0], q.in2[1]);
+        const d = chk(await r.range(from, from + 999));
+        out = out.concat(d); if (d.length < 1000) break; from += 1000;
+      }
+      return out;
+    },
+    async ins(t, rows, ret = true) {
+      let out = [];
+      for (let i = 0; i < rows.length; i += 500) { let r = sb.from(t).insert(rows.slice(i, i + 500)); if (ret) r = r.select(); const d = chk(await r); if (ret) out = out.concat(d); }
+      return out;
+    },
+    async upd(t, id, patch) { chk(await sb.from(t).update(patch).eq('id', id)); },
+    async updWhere(t, eq, patch) { chk(await filt(sb.from(t).update(patch), {eq})); },
+    async del(t, id) { chk(await sb.from(t).delete().eq('id', id)); },
+    async rpc(name, args) { return chk(await sb.rpc(name, args)); }
+  };
+}
+
+/* ---------- estado ---------- */
+let DB = null;
+let miniIni = false; try { miniIni = localStorage.getItem('bancas_menu') === 'mini'; } catch (e) {}
+const S = { mini: miniIni, user: null, papel: null, view: 'fechamento', base: null, f: null, curId: null, aberta: new Set(), precoBanca: null, busca: '' };
+const gestor = () => S.papel === 'admin' || S.papel === 'financeiro';
+
+async function loadBase() {
+  const [bancas, apelidos, produtos, precos, regras, fechamentos] = await Promise.all(
+    ['bancas','banca_apelidos','produtos','precos','regras_qtd','fechamentos'].map(t => DB.sel(t)));
+  fechamentos.sort((a,b) => b.data.localeCompare(a.data));
+  let descontos = [], descAj = [];
+  try { descontos = await DB.sel('descontos_programados'); S.semTabelaDesc = false; } catch (e) { S.semTabelaDesc = true; }
+  if (descontos.length) descAj = await DB.sel('ajustes', {in: {desconto_id: descontos.map(d => d.id)}});
+  S.base = { bancas: bancas.sort(byNum), apelidos, produtos, precos, regras, fechamentos, descontos, descAj };
+  if (!S.curId || !fechamentos.find(f => f.id === S.curId)) S.curId = (fechamentos.find(f => f.status === 'aberto' && !f.legado) || fechamentos.find(f => !f.legado))?.id || null;
+}
+async function loadFech() {
+  const id = S.curId; if (!id) { S.f = null; return; }
+  const fech = S.base.fechamentos.find(f => f.id === id);
+  const q = {eq: {fechamento_id: id}};
+  const [arquivos, lancamentos, ajustes, anotacoes, conferencias, pagamentos, antigas] = await Promise.all([
+    DB.sel('arquivos', q), DB.sel('lancamentos', q), DB.sel('ajustes', q), DB.sel('anotacoes', q),
+    DB.sel('conferencias', q), DB.sel('pagamentos', q), DB.sel('anotacoes', {eq: {situacao: 'aguardando'}})]);
+  if (gestor() && fech.status === 'aberto' && !fech.legado) await gerarParcelas(fech, ajustes, conferencias);
+  const oss = [...new Set(lancamentos.map(l => l.codigo_os).filter(Boolean))];
+  const anteriores = oss.length ? (await DB.sel('lancamentos', {in: {codigo_os: oss}})).filter(l => l.fechamento_id !== id) : [];
+  S.f = { fech, arquivos, lancamentos, ajustes, anotacoes, conferencias, pagamentos, anteriores,
+          antigas: antigas.filter(a => a.fechamento_id !== id) };
+  // garante que todo Código+Produto dos brutos exista na Tabela (preço em branco)
+  if (gestor()) {
+    const ex = new Set(S.base.produtos.map(p => p.chave)), novos = new Map();
+    for (const l of lancamentos) { const k = chave(l.codigo_produto, l.produto); if (l.codigo_produto && !ex.has(k) && !novos.has(k)) novos.set(k, {codigo: String(l.codigo_produto).trim(), descricao: String(l.produto || '').trim(), chave: k}); }
+    if (novos.size) S.base.produtos.push(...await DB.ins('produtos', [...novos.values()]));
+  }
+}
+// lança no fechamento aberto a próxima parcela de cada desconto programado
+async function gerarParcelas(fech, ajustes, conferencias) {
+  const adiados = new Set(conferencias.filter(c => String(c.chave).startsWith('adiar:')).map(c => c.chave.slice(6)));
+  const novos = [];
+  for (const d of S.base.descontos.filter(d => d.ativo && d.inicio <= fech.data)) {
+    if (adiados.has(d.id) || ajustes.some(a => a.desconto_id === d.id)) continue;
+    const feitas = S.base.descAj.filter(a => a.desconto_id === d.id).length, n = +d.parcelas || 1;
+    if (feitas >= n) continue;
+    const k = feitas + 1, parte = Math.floor(+d.valor_total * 100 / n) / 100;
+    const valor = k === n ? Math.round((+d.valor_total - parte * (n - 1)) * 100) / 100 : parte;
+    novos.push({fechamento_id: fech.id, banca_id: d.banca_id, tipo: 'Desconto', valor, motivo: d.nome + (n > 1 ? ` — parcela ${k}/${n}` : '') + (d.descricao ? ' · ' + d.descricao : ''), origem: 'Desconto programado', desconto_id: d.id, parcela: k, criado_por: S.user?.id || null});
+  }
+  if (novos.length) { const ins = await DB.ins('ajustes', novos); ajustes.push(...ins); S.base.descAj.push(...ins); }
+}
+async function carregarHistDesc() {
+  const bid = S.precoBanca || S.base?.bancas[0]?.id; if (!bid) return;
+  try { const aj = await DB.sel('ajustes', {eq: {banca_id: bid}}); S.histDesc = {bid, aj: aj.filter(a => tipoDesconta(a.tipo))}; } catch (e) { S.histDesc = null; }
+}
+async function reload() { try { await loadBase(); if (gestor()) await loadFech(); else S.f = null; } catch (e) { toast('Erro ao carregar: ' + e.message, true); } render(); }
+
+/* ---------- cálculo do fechamento ---------- */
+function precoDe(l, ix, data) {
+  const q = +l.quantidade || 0;
+  if (l.preco_registrado != null) return {preco: +l.preco_registrado, origem: 'Planilha', desde: data};
+  const rs = (ix.regra.get(l.banca_id + '|' + n(l.codigo_produto)) || []).filter(r => r.vigencia_inicio <= data && q >= +r.qtd_min && q <= +r.qtd_max).sort((a,b) => b.vigencia_inicio.localeCompare(a.vigencia_inicio));
+  if (rs.length) return {preco: +rs[0].preco, origem: 'Regra', desde: rs[0].vigencia_inicio};
+  const p = ix.prod.get(chave(l.codigo_produto, l.produto));
+  if (!p) return {preco: null};
+  const ps = (ix.preco.get(l.banca_id + '|' + p.id) || []).filter(x => x.vigencia_inicio <= data).sort((a,b) => b.vigencia_inicio.localeCompare(a.vigencia_inicio));
+  return ps.length ? {preco: +ps[0].preco, origem: 'Tabela', desde: ps[0].vigencia_inicio} : {preco: null, produto: p};
+}
+function indices() {
+  const B = S.base, push = (m,k,v) => (m.get(k) || m.set(k, []).get(k)).push(v);
+  const ix = { prod: new Map(B.produtos.map(p => [p.chave, p])), preco: new Map(), regra: new Map(), banca: new Map(B.bancas.map(b => [b.id, b])) };
+  B.precos.forEach(p => push(ix.preco, p.banca_id + '|' + p.produto_id, p));
+  B.regras.forEach(r => push(ix.regra, r.banca_id + '|' + n(r.codigo), r));
+  return ix;
+}
+function tokens(s) { return n(s).split(/[^A-Z0-9]+/).filter(t => t.length >= 3 && !['BANCA','XLSX','XLS','CSV','DE','DA','DO'].includes(t)); }
+function compute() {
+  const F = S.f; if (!F) return null;
+  const B = S.base, ix = indices(), data = F.fech.data;
+  const ativos = new Map(F.arquivos.filter(a => a.status === 'ativo').map(a => [a.id, a]));
+  const lanc = F.lancamentos.filter(l => ativos.has(l.arquivo_id));
+  const conf = new Set(F.conferencias.map(c => c.chave));
+  const per = new Map();
+  const row = id => per.get(id) || per.set(id, {b: ix.banca.get(id), qtd: 0, prod: 0, extra: 0, desc: 0, semQtd: 0, lanc: [], aj: []}).get(id);
+  const sem = new Map(), unk = new Map();
+  for (const l of lanc) {
+    const q = +l.quantidade || 0;
+    if (!l.banca_id) { const k = n(l.nome_banca) || '(SEM NOME)'; const g = unk.get(k) || unk.set(k, {norm: k, nome: l.nome_banca || '(sem nome)', crus: new Set(), linhas: 0, pecas: 0}).get(k); g.crus.add(l.nome_banca); g.linhas++; g.pecas += q; continue; }
+    const p = precoDe(l, ix, data), r = row(l.banca_id); r.qtd += q;
+    if (p.preco == null) { r.semQtd += q; const k = l.banca_id + '|' + chave(l.codigo_produto, l.produto); const g = sem.get(k) || sem.set(k, {banca_id: l.banca_id, codigo: l.codigo_produto, produto: l.produto, linhas: 0, pecas: 0}).get(k); g.linhas++; g.pecas += q; }
+    else r.prod += q * p.preco;
+    r.lanc.push({...l, _p: p});
+  }
+  for (const a of F.ajustes) { const r = row(a.banca_id); if (tipoDesconta(a.tipo)) r.desc += +a.valor; else r.extra += +a.valor; r.aj.push(a); }
+  B.bancas.filter(b => b.ativa).forEach(b => row(b.id));
+  const pagos = new Map(F.pagamentos.map(p => [p.banca_id, p]));
+  let rows = [...per.values()].filter(r => r.b).map(r => ({...r, pagar: r.prod + r.extra - r.desc, pago: pagos.get(r.b.id)}));
+  rows.sort((a,b) => byNum(a.b, b.b));
+
+  // pendências
+  const red = [], yel = [];
+  unk.forEach(g => red.push({tipo: 'unk', ...g}));
+  sem.forEach(g => red.push({tipo: 'sem', ...g, banca: ix.banca.get(g.banca_id)?.nome}));
+  const arqPorBanca = new Map();
+  ativos.forEach(a => { if (a.banca_id) (arqPorBanca.get(a.banca_id) || arqPorBanca.set(a.banca_id, []).get(a.banca_id)).push(a); });
+  arqPorBanca.forEach((arr, bid) => { if (arr.length > 1) { const k = 'arq2:' + bid + ':' + arr.map(a => a.id).sort().join(','); if (!conf.has(k)) red.push({tipo: 'arq2', chave: k, banca_id: bid, banca: ix.banca.get(bid)?.nome, arqs: arr.sort((a,b) => String(a.enviado_em).localeCompare(String(b.enviado_em)))}); } });
+  const kl = l => [l.codigo_os, n(l.codigo_produto), l.data_baixa, +l.quantidade].join('·');
+  const grp = new Map();
+  lanc.forEach(l => { const k = l.arquivo_id + '·' + kl(l); (grp.get(k) || grp.set(k, []).get(k)).push(l); });
+  // Linha 100% igual (mesma O.S., produto, data e quantidade) no mesmo arquivo não pode acontecer: bloqueia até alguém decidir.
+  grp.forEach((arr, k) => { if (arr.length > 1 && !conf.has('dup:' + k)) red.push({tipo: 'dup', chave: 'dup:' + k, l: arr[0], ids: arr.map(x => x.id), qtd: arr.length, banca: ix.banca.get(arr[0].banca_id)?.nome || arr[0].nome_banca}); });
+  const ant = new Map(F.anteriores.map(l => [kl(l), l]));
+  lanc.forEach(l => { const a = ant.get(kl(l)); const k = 'ant:' + l.id; if (a && !conf.has(k)) yel.push({tipo: 'ant', chave: k, l, fech: B.fechamentos.find(f => f.id === a.fechamento_id)?.data, banca: ix.banca.get(l.banca_id)?.nome || l.nome_banca}); });
+  lanc.forEach(l => { const k = 'frac:' + l.id; if ((+l.quantidade) % 1 !== 0 && !conf.has(k)) yel.push({tipo: 'frac', chave: k, l, banca: ix.banca.get(l.banca_id)?.nome || l.nome_banca}); });
+  const tk = B.bancas.map(b => ({b, t: new Set([...tokens(b.nome), ...B.apelidos.filter(a => a.banca_id === b.id).flatMap(a => tokens(a.apelido))])}));
+  ativos.forEach(a => {
+    if (String(a.nomes_banca || '').includes(';') && !conf.has('multi:' + a.id)) yel.push({tipo: 'multi', chave: 'multi:' + a.id, a});
+    if (!a.banca_id || conf.has('nome:' + a.id)) return;
+    const ft = new Set(tokens(a.nome_arquivo.replace(/\.[a-z]+$/i, '')));
+    const sc = x => [...x.t].filter(t => ft.has(t)).length;
+    const mine = tk.find(x => x.b.id === a.banca_id), best = tk.reduce((m,x) => sc(x) > sc(m) ? x : m, mine || tk[0]);
+    if (mine && best && best.b.id !== a.banca_id && sc(best) > sc(mine)) yel.push({tipo: 'nome', chave: 'nome:' + a.id, a, banca: mine.b.nome, parece: best.b.nome});
+  });
+  const anot = F.anotacoes.filter(a => a.situacao === 'aguardando');
+  const tot = rows.reduce((t,r) => (t.qtd += r.qtd, t.prod += r.prod, t.extra += r.extra, t.desc += r.desc, t.pagar += r.pagar, t), {qtd: 0, prod: 0, extra: 0, desc: 0, pagar: 0});
+  return { rows, red, yel, anot, tot, ativos, lanc, ix };
+}
+
+/* ---------- leitura dos brutos ---------- */
+const COLS = {DATABAIXA: 'data_baixa', DATAOS: 'data_os', CODIGOOS: 'codigo_os', CODIGOBANCA: 'codigo_banca', NOMEBANCA: 'nome_banca', CODIGOPRODUTO: 'codigo_produto', PRODUTO: 'produto', SERVICO: 'servico', QUANTIDADEBAIXADA: 'quantidade'};
+const hk = v => n(v).replace(/[^A-Z0-9]/g, '');
+const cellTxt = v => v instanceof Date ? v.toLocaleDateString('pt-BR') : String(v ?? '').trim();
+function parseBruto(aoa, nome) {
+  const hi = aoa.findIndex(r => { const h = r.map(hk); return h.includes('NOMEBANCA') && h.includes('QUANTIDADEBAIXADA'); });
+  if (hi < 0) throw new Error('não encontrei o cabeçalho (NomeBanca / QuantidadeBaixada) em ' + nome);
+  const hdr = aoa[hi].map(hk), map = {};
+  hdr.forEach((h, i) => { if (COLS[h] && map[COLS[h]] == null) map[COLS[h]] = i; });
+  const rows = [], notas = new Set();
+  const kw = /FRETE|VALE|VALOR|DESCONTO|ADIANT|R\$|PRE[CÇ]O|MASC|FEM|OBS/i;
+  aoa.slice(0, hi).forEach(r => r.forEach(c => { const t = cellTxt(c); if (t && isNaN(num(t)) && kw.test(t)) notas.add(t); }));
+  for (const r of aoa.slice(hi + 1)) {
+    const get = k => map[k] == null ? '' : r[map[k]];
+    const cod = cellTxt(get('codigo_produto')), q = num(get('quantidade'));
+    const isData = cod !== '' && !isNaN(q);
+    if (isData) rows.push({data_baixa: cellTxt(get('data_baixa')), data_os: cellTxt(get('data_os')), codigo_os: cellTxt(get('codigo_os')), codigo_banca: cellTxt(get('codigo_banca')), nome_banca: cellTxt(get('nome_banca')), codigo_produto: cod, produto: cellTxt(get('produto')), servico: cellTxt(get('servico')), quantidade: q});
+    r.forEach((c, i) => {
+      if (isData && Object.values(map).includes(i)) return;
+      const t = cellTxt(c); if (!t) return;
+      const h = hdr[i] || '';
+      if (!isNaN(num(t))) { if (isData && h.includes('DESCONTO') && num(t) > 0) notas.add('DESCONTO ' + t + (get('codigo_os') ? ' (OS ' + cellTxt(get('codigo_os')) + ')' : '')); return; }
+      notas.add(t);
+    });
+  }
+  const nomes = [...new Set(rows.map(r => r.nome_banca).filter(Boolean))];
+  return { nome, rows, notas: [...notas], nomes };
+}
+async function lerArquivos(files) {
+  if (!window.XLSX) throw new Error('a biblioteca de planilhas não carregou (sem internet?)');
+  const out = [];
+  const lerWb = (buf, nome) => { const wb = XLSX.read(buf, {type: 'array', cellDates: true}); for (const sn of wb.SheetNames) { const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, defval: ''}); try { out.push(parseBruto(aoa, nome)); return; } catch (e) { /* tenta a próxima aba */ } } throw new Error('não encontrei o cabeçalho (NomeBanca / QuantidadeBaixada) em ' + nome); };
+  for (const f of files) {
+    const buf = await f.arrayBuffer();
+    if (/\.zip$/i.test(f.name)) {
+      if (!window.JSZip) throw new Error('a biblioteca de .zip não carregou');
+      const z = await JSZip.loadAsync(buf);
+      for (const e of Object.values(z.files)) if (!e.dir && /\.(xlsx|xls|csv)$/i.test(e.name) && !/(^|\/)(__MACOSX|~\$)/.test(e.name)) lerWb(await e.async('arraybuffer'), e.name.split('/').pop());
+    } else lerWb(buf, f.name);
+  }
+  return out;
+}
+async function enviarBrutos(lista, fechId) {
+  const nomes = [...new Set(lista.flatMap(p => p.nomes.map(n)))];
+  const rec = new Map((nomes.length ? await DB.rpc('reconhecer_bancas', {nomes}) : []).map(r => [r.apelido_norm, r]));
+  let linhas = 0, semBanca = 0;
+  for (const p of lista) {
+    const ids = [...new Set(p.nomes.map(x => rec.get(n(x))?.banca_id).filter(Boolean))];
+    const [arq] = await DB.ins('arquivos', [{fechamento_id: fechId, nome_arquivo: p.nome, banca_id: ids.length === 1 ? ids[0] : null, nomes_banca: p.nomes.join('; '), linhas: p.rows.length, pecas: p.rows.reduce((s,r) => s + r.quantidade, 0), status: 'ativo', enviado_por: S.user?.id || null, enviado_em: new Date().toISOString()}]);
+    await DB.ins('lancamentos', p.rows.map(r => ({...r, fechamento_id: fechId, arquivo_id: arq.id, banca_id: rec.get(n(r.nome_banca))?.banca_id || null})), false);
+    if (p.notas.length) await DB.ins('anotacoes', p.notas.map(t => ({fechamento_id: fechId, arquivo_id: arq.id, banca_id: ids.length === 1 ? ids[0] : null, texto: t, situacao: 'aguardando', criado_por: S.user?.id || null})), false);
+    linhas += p.rows.length; if (!ids.length) semBanca++;
+  }
+  return {arquivos: lista.length, linhas, semBanca};
+}
+async function importar(files) {
+  const fid = S.papel === 'producao' ? S.prodFech?.id : S.curId;
+  if (!fid) return toast('Não há fechamento aberto para receber as planilhas.', true);
+  try {
+    toast('Lendo ' + files.length + ' arquivo(s)…');
+    const lista = await lerArquivos(files);
+    const r = await enviarBrutos(lista, fid);
+    toast(r.arquivos + ' planilha(s), ' + r.linhas + ' linhas importadas' + (r.semBanca ? ' — ' + r.semBanca + ' com banca não reconhecida' : ''));
+  } catch (e) { toast('Erro na importação: ' + e.message, true); }
+  if (S.papel === 'producao') await carregarProducao(); else await reload();
+}
+function sugestao(texto) {
+  const t = n(texto), m = String(texto).match(/(\d+(?:[.,]\d+)?)/);
+  const v = m ? num(m[1]) : null;
+  if (/FRETE/.test(t)) return {tipo: 'Frete', valor: v};
+  if (/VALE.?TRANSP|\bVT\b/.test(t)) return {tipo: 'Vale-transporte', valor: v};
+  if (/\bVALE\b/.test(t)) return {tipo: 'Vale', valor: v};
+  if (/DESCONTO/.test(t)) return {tipo: 'Desconto', valor: v};
+  if (/ADIANT/.test(t)) return {tipo: 'Adiantamento', valor: v};
+  if (/\d+,\d{2}/.test(t) && /VALOR|PRECO|MASC|FEM|SHORT/.test(t)) return {preco: true, valor: v};
+  return {};
+}
+
+/* ---------- telas ---------- */
+const VIEWS = () => S.papel === 'producao' ? [['enviar','Enviar planilhas']] :
+  [['fechamento','Fechamento'],['bancas','Bancas'],['precos','Tabela de preços'],['historico','Histórico'], ...(S.papel === 'admin' ? [['usuarios','Usuários'],['config','Importar']] : [])];
+const ic = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONES = {
+  fechamento: ic('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 13 2 2 4-4"/>'),
+  bancas: ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3 3 0 0 1 0 6M21 20c0-2.8-1.7-5-4-5.7"/>'),
+  precos: ic('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'),
+  historico: ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>'),
+  usuarios: ic('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/>'),
+  config: ic('<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>'),
+  enviar: ic('<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>'),
+  sair: ic('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>'),
+  sol: ic('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>'),
+  lua: ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+  recolher: ic('<path d="m14 7-5 5 5 5"/><path d="M19 5v14"/>'),
+  expandir: ic('<path d="m10 7 5 5-5 5"/><path d="M5 5v14"/>')
+};
+const temaAtual = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+function shell(inner) {
+  const v = VIEWS(), escuro = temaAtual() === 'dark';
+  return `<div class="layout ${S.mini ? 'mini' : ''}"><aside class="side">
+  <div class="brand"><span class="logo">D</span><span class="lbl">Fechamento de Bancas</span>
+    <button class="colap" data-act="toggleMini" title="${S.mini ? 'Mostrar os nomes' : 'Esconder os nomes'}" aria-label="${S.mini ? 'Mostrar os nomes do menu' : 'Esconder os nomes do menu'}">${S.mini ? ICONES.expandir : ICONES.recolher}</button></div>
+  <nav class="nav">${v.map(([k,t]) => `<a href="#${k}" class="${S.view === k ? 'on' : ''}" title="${t}">${ICONES[k] || ''}<span class="lbl">${t}</span></a>`).join('')}</nav>
+  <div class="who"><span class="lbl">${esc(S.user?.email || '')}<br>${esc({admin:'Administrador', financeiro:'Financeiro', producao:'Produção'}[S.papel])}</span>
+  ${DB.demo ? `<select id="demoPapel" class="lbl" aria-label="Ver como"><option value="admin">Ver como admin</option><option value="financeiro">Ver como financeiro</option><option value="producao">Ver como produção</option></select>` : ''}
+  <button class="navbtn" data-act="tema" title="${escuro ? 'Mudar para o modo dia' : 'Mudar para o modo noite'}">${escuro ? ICONES.sol : ICONES.lua}<span class="lbl">${escuro ? 'Modo dia' : 'Modo noite'}</span></button>
+  <button class="navbtn" data-act="sair" title="Sair">${ICONES.sair}<span class="lbl">Sair</span></button></div></aside>
+  <div>${DB.demo ? `<div class="demo"><span><b>Demonstração</b> com dados de exemplo. Nada é salvo: ao recarregar, volta ao início.</span><button class="btn sm" data-act="simular">Simular envio de um bruto</button><button class="btn sm lnk" data-act="conectar" style="color:inherit">Conectar ao Supabase</button></div>` : ''}
+  <main class="wrap">${inner}</main></div></div>`;
+}
+function render() {
+  const app = $('#app');
+  if (!S.user) return;
+  if (!VIEWS().find(v => v[0] === S.view)) S.view = VIEWS()[0][0];
+  const html = ({fechamento: vFech, bancas: vBancas, precos: vPrecos, historico: vHist, usuarios: vUsers, config: vConfig, enviar: vEnviar})[S.view]();
+  app.innerHTML = shell(html);
+  const dp = $('#demoPapel'); if (dp) dp.value = S.papel;
+}
+
+function vFech() {
+  const B = S.base;
+  const opts = B.fechamentos.filter(f => !f.legado || f.id === S.curId).map(f => `<option value="${esc(f.id)}" ${f.id === S.curId ? 'selected' : ''}>${fd(f.data)} — ${esc(f.status)}</option>`).join('');
+  if (!S.f) return `<div class="head"><div><h1>Nenhum fechamento ainda</h1><p class="sub">Crie o fechamento da quinzena para começar a receber as planilhas.</p></div><button class="btn pri" data-act="novoFech">Novo fechamento</button></div>`;
+  const C = compute(), F = S.f.fech, ab = F.status === 'aberto';
+  const ret = !ab && F.retrato ? F.retrato : null;
+  const rows = ret ? ret.rows.map(x => { const live = C.rows.find(r => r.b.id === x.banca_id); return {...(live || {lanc: [], aj: []}), b: live?.b || {id: x.banca_id, nome: x.nome, numero: x.numero}, qtd: x.qtd, prod: x.prod, extra: x.extra, desc: x.desc, pagar: x.pagar, semQtd: 0, pix: x.pix, fav: x.fav, pago: C.rows.find(r => r.b.id === x.banca_id)?.pago || S.f.pagamentos.find(p => p.banca_id === x.banca_id)}; }) : C.rows;
+  const tot = ret ? ret.tot : F.legado && F.total_pagar != null ? {qtd: +F.total_qtd, prod: +F.total_produtos, extra: +F.total_extras, desc: +F.total_descontos, pagar: +F.total_pagar} : C.tot;
+  const mov = r => r.qtd || r.aj.length || r.pagar, vis = rows.filter(r => S.zeros || mov(r)), ocultas = rows.filter(r => !mov(r)).length;
+  const nPagos = rows.filter(r => r.pagar > 0 && r.pago).length, nPagar = rows.filter(r => r.pagar > 0).length;
+  const st = {aberto: 'Aberto', aprovado: 'Aprovado', pago: 'Pago'}[F.status];
+  return `<div class="head"><div>
+    <div class="row"><h1>Fechamento de ${fd(F.data)}</h1><span class="pill p-${esc(F.status)}">${st}</span></div>
+    <p class="sub">${ab ? (C.red.length ? `<span class="warn">${C.red.length} pendência(s) impedem a aprovação</span>` : 'Sem pendências bloqueantes') : F.status === 'aprovado' ? `Repasse: ${nPagos} de ${nPagar} bancas pagas` : 'Repasse concluído'}${F.legado ? ' · fechamento importado da planilha antiga' : ''}</p></div>
+    <div class="row">
+      ${ab ? `<button class="btn" data-act="drawer" data-d="arq">Planilhas <span class="pill">${C.ativos.size}</span></button>` : ''}
+      <button class="btn" data-act="drawer" data-d="pend">Pendências ${pendPill(C, ab)}</button>
+      <select id="selFech" aria-label="Fechamento">${opts}</select>
+      <button class="btn" data-act="novoFech">Novo fechamento</button>
+      <button class="btn" data-act="exportar">Exportar</button>
+      ${ab ? `<button class="btn pri" data-act="aprovar" ${C.red.length ? 'disabled title="Resolva as pendências em vermelho"' : ''}>Aprovar fechamento</button>` : S.papel === 'admin' && !F.legado ? `<button class="btn" data-act="reabrir">Reabrir</button>` : ''}
+    </div></div>
+  <div class="kpis">
+    <div class="kpi"><span>Peças</span><b>${fq(tot.qtd)}</b></div>
+    <div class="kpi"><span>Produtos</span><b>${brl(tot.prod)}</b></div>
+    <div class="kpi"><span>Extras</span><b>${brl(tot.extra)}</b></div>
+    <div class="kpi"><span>Descontos</span><b>− ${brl(tot.desc)}</b></div>
+    <div class="kpi big"><span>A pagar</span><b>${brl(tot.pagar)}</b></div>
+  </div>
+  <section class="card"><h3>Pagamento às bancas <span class="muted small">${rows.filter(r => r.qtd || r.aj.length).length} com movimento · clique na banca para ver os lançamentos</span></h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Nº</th><th>Banca</th><th class="n">Peças</th><th class="n">Produtos</th><th class="n">Extras</th><th class="n">Descontos</th><th class="n">A pagar</th>${ab ? '' : '<th>Pago</th>'}</tr></thead><tbody>
+      ${vis.map(r => linhaBanca(r, ab, ret)).join('')}
+      ${ocultas ? `<tr><td colspan="${ab ? 7 : 8}"><button class="btn lnk" data-act="zeros">${S.zeros ? 'Esconder' : 'Mostrar'} ${ocultas} banca(s) sem movimento</button></td></tr>` : ''}
+      <tr class="tot"><td></td><td>Total</td><td class="n">${fq(tot.qtd)}</td><td class="n">${brl(tot.prod)}</td><td class="n">${brl(tot.extra)}</td><td class="n">${brl(tot.desc)}</td><td class="n">${brl(tot.pagar)}</td>${ab ? '' : '<td></td>'}</tr>
+      </tbody></table></div></section>
+  ${S.drawer ? `<div class="dov" id="drw"><aside class="drawer" role="dialog" aria-label="${S.drawer === 'pend' ? 'Pendências' : 'Planilhas de baixa'}"><div class="row" style="justify-content:space-between;margin-bottom:14px"><h2>${S.drawer === 'pend' ? 'Pendências' : 'Planilhas de baixa'}</h2><button class="btn sm" data-act="fecharDrawer">Fechar</button></div>${S.drawer === 'pend' ? painelPend(C, ab) : ab ? painelImport(C) : ''}</aside></div>` : ''}`;
+}
+function linhaBanca(r, ab, ret) {
+  const b = r.b, open = S.aberta.has(b.id), mov = r.qtd || r.aj.length;
+  const pix = ret ? r.pix : b.pix, fav = ret ? r.fav : b.favorecido;
+  let h = `<tr class="bk ${open ? 'open' : ''}" data-act="toggle" data-id="${esc(b.id)}" style="${mov ? '' : 'color:var(--mute)'}">
+    <td>${esc(b.numero ?? '')}</td><td><span style="font-weight:500">${esc(b.nome)}</span>${r.semQtd ? `<div class="warn">${fq(r.semQtd)} pç sem preço</div>` : ''}${!pix && r.pagar > 0 ? '<div class="warn">sem PIX</div>' : ''}</td>
+    <td class="n">${fq(r.qtd)}</td><td class="n">${brl(r.prod)}</td><td class="n">${r.extra ? brl(r.extra) : ''}</td><td class="n">${r.desc ? '− ' + brl(r.desc) : ''}</td>
+    <td class="n" style="font-weight:600">${brl(r.pagar)}</td>
+    ${ab ? '' : `<td>${r.pagar > 0 ? `<input type="checkbox" data-pago="${esc(b.id)}" data-valor="${r.pagar}" ${r.pago ? 'checked' : ''} aria-label="Pago">` : ''}</td>`}</tr>`;
+  if (open) h += `<tr class="det"><td colspan="${ab ? 7 : 8}"><div class="det-in"><p class="small" style="margin:12px 0 0"><span class="muted">PIX</span> ${pix ? esc(pix) + ' <span class="muted">· ' + esc(fav || '') + '</span>' : '<span class="warn">não cadastrado</span>'}</p>${detalhe(r, ab)}</div></td></tr>`;
+  return h;
+}
+function detalhe(r, ab) {
+  const L = [...r.lanc].sort((a,b) => String(a.codigo_os).localeCompare(String(b.codigo_os), 'pt', {numeric: true}));
+  const arq = id => S.f.arquivos.find(a => a.id === id)?.nome_arquivo || '';
+  return `<h3 style="margin:12px 0 8px">Lançamentos (${L.length})</h3>
+  ${L.length ? `<div class="scroll"><table><thead><tr><th>OS</th><th>Baixa</th><th>Código</th><th>Produto</th><th class="n">Qtd</th><th class="n">Preço</th><th>Origem</th><th class="n">Valor</th></tr></thead><tbody>
+  ${L.map(l => `<tr><td>${esc(l.codigo_os)}</td><td>${esc(l.data_baixa)}</td><td>${esc(l.codigo_produto)}</td><td>${esc(l.produto)}</td><td class="n">${fq(l.quantidade)}</td>
+    <td class="n">${l._p.preco == null ? '<span class="warn">sem preço</span>' : brl(l._p.preco)}</td><td class="small muted">${l._p.origem === 'Planilha' ? 'registrado na planilha' : l._p.origem ? esc(l._p.origem) + ' desde ' + fd(l._p.desde) : ''}</td><td class="n">${l._p.preco == null ? '' : brl(l._p.preco * l.quantidade)}</td></tr>`).join('')}
+  </tbody></table></div>` : '<p class="muted small">Sem produção nesta quinzena.</p>'}
+  <h3 style="margin:14px 0 8px">Extras, vales e descontos</h3>
+  ${r.aj.length ? `<table><tbody>${r.aj.map(a => `<tr><td>${esc(a.tipo)}</td><td>${esc(a.motivo)}<div class="muted small">${esc(a.origem)}</div></td><td class="n">${tipoDesconta(a.tipo) ? '− ' : '+ '}${brl(a.valor)}</td><td>${ab ? (a.desconto_id ? `<button class="btn lnk" data-act="adiarParcela" data-id="${esc(a.id)}" data-d="${esc(a.desconto_id)}">Adiar</button>` : `<button class="btn lnk" data-act="delAjuste" data-id="${esc(a.id)}">Remover</button>`) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">Nenhum.</p>'}
+  ${ab ? `<div class="row" style="margin-top:10px"><select id="ajT-${esc(r.b.id)}" aria-label="Tipo">${TIPOS.map(t => `<option>${t}</option>`).join('')}</select>
+    <input id="ajV-${esc(r.b.id)}" inputmode="decimal" placeholder="Valor (R$)" style="width:130px" aria-label="Valor">
+    <input id="ajM-${esc(r.b.id)}" placeholder="Motivo (obrigatório)" style="flex:1;min-width:180px" aria-label="Motivo">
+    <button class="btn sm pri" data-act="addAjuste" data-id="${esc(r.b.id)}">Lançar</button></div>` : ''}`;
+}
+function pendPill(C, ab) {
+  if (ab) {
+    if (C.red.length) return `<span class="pill" style="background:var(--redbg);color:var(--red)">${C.red.length} bloqueando</span>`;
+    const c = C.yel.length + C.anot.length;
+    return c ? `<span class="pill p-aberto">${c} para conferir</span>` : '<span class="pill p-pago">Tudo certo</span>';
+  }
+  const c = C.anot.length + S.f.antigas.length;
+  return c ? `<span class="pill">${c} anotação(ões)</span>` : '<span class="pill p-pago">Nada pendente</span>';
+}
+function painelImport(C) {
+  const arqs = [...S.f.arquivos].sort((a,b) => String(b.enviado_em).localeCompare(String(a.enviado_em)));
+  const bn = id => S.base.bancas.find(b => b.id === id)?.nome;
+  return `<section class="card" style="margin-bottom:18px"><h3>Planilhas de baixa <span class="muted small">${C.ativos.size} ativa(s)</span></h3><div class="cbody">
+    <label class="drop" id="drop"><input type="file" id="fileIn" multiple accept=".xlsx,.xls,.csv,.zip" hidden>
+    <b>Arraste os brutos aqui</b><br><span class="small">ou clique para escolher · .xlsx, .csv ou o .zip com todos</span></label>
+    ${arqs.length ? `<details style="margin-top:10px"><summary class="small">Ver arquivos recebidos (${arqs.length})</summary><table class="small" style="margin-top:6px"><tbody>
+    ${arqs.map(a => `<tr style="${a.status === 'ativo' ? '' : 'opacity:.5;text-decoration:line-through'}"><td>${esc(a.nome_arquivo)}<div class="muted">${esc(bn(a.banca_id) || a.nomes_banca || 'banca não reconhecida')} · ${a.linhas} linhas · ${fq(a.pecas)} pç</div></td>
+      <td>${a.status === 'ativo' ? `<button class="btn lnk" data-act="arqStatus" data-id="${esc(a.id)}" data-s="descartado">Descartar</button>` : `<button class="btn lnk" data-act="arqStatus" data-id="${esc(a.id)}" data-s="ativo">Reativar</button>`}</td></tr>`).join('')}
+    </tbody></table></details>` : ''}
+  </div></section>`;
+}
+function painelPend(C, ab) {
+  const B = S.base;
+  const bancaOpts = sel => `<option value="">Vincular a…</option>` + B.bancas.map(b => `<option value="${esc(b.id)}" ${b.id === sel ? 'selected' : ''}>${esc(b.nome)}</option>`).join('');
+  const red = !ab ? '' : C.red.map((p, i) => {
+    if (p.tipo === 'unk') return `<div class="pend r"><div class="t">Banca não reconhecida: “${esc(p.nome)}”</div><div class="d">${p.linhas} linha(s), ${fq(p.pecas)} pç</div>
+      ${ab ? `<div class="act"><select id="unk-${i}" aria-label="Banca">${bancaOpts()}</select><button class="btn sm" data-act="vincular" data-i="${i}">Vincular</button><button class="btn sm lnk" data-act="novaBancaDe" data-i="${i}">Criar banca nova</button></div>` : ''}</div>`;
+    if (p.tipo === 'sem') return `<div class="pend r"><div class="t">Sem preço: ${esc(p.banca)} · ${esc(p.codigo)} ${esc(p.produto)}</div><div class="d">${p.linhas} linha(s), ${fq(p.pecas)} pç — o preço entra na Tabela a partir de ${fd(S.f.fech.data)}</div>
+      ${ab ? `<div class="act"><input id="sem-${i}" class="price" inputmode="decimal" placeholder="R$" aria-label="Preço"><button class="btn sm" data-act="salvarPreco" data-i="${i}">Salvar preço</button></div>` : ''}</div>`;
+    if (p.tipo === 'dup') return `<div class="pend r"><div class="t">${p.qtd} linhas iguais: ${esc(p.banca)}</div><div class="d">O.S. ${esc(p.l.codigo_os)} · cód. ${esc(p.l.codigo_produto)} ${esc(p.l.produto)} · ${fq(p.l.quantidade)} pç · baixa ${esc(p.l.data_baixa)}</div>
+      ${ab ? `<div class="act"><button class="btn sm" data-act="excluirRepetidas" data-i="${i}">Excluir ${p.qtd > 2 ? 'as repetidas' : 'a repetida'}</button><button class="btn sm lnk" data-act="conferir" data-k="${esc(p.chave)}">Manter todas</button></div>` : ''}</div>`;
+    if (p.tipo === 'arq2') return `<div class="pend r"><div class="t">${esc(p.banca)} tem ${p.arqs.length} planilhas nesta quinzena</div><div class="d">${p.arqs.map(a => esc(a.nome_arquivo) + ' (' + a.linhas + ' linhas, ' + fq(a.pecas) + ' pç)').join(' · ')}</div>
+      ${ab ? `<div class="act"><button class="btn sm" data-act="substituir" data-i="${i}">Ficar só com a mais recente</button><button class="btn sm lnk" data-act="conferir" data-k="${esc(p.chave)}">Somar as duas</button></div>` : ''}</div>`;
+  }).join('');
+  const yel = !ab ? '' : C.yel.map(p => {
+    let t = '', d = '';
+    if (p.tipo === 'ant') { t = `Possível duplicidade com ${fd(p.fech)}: ${esc(p.banca)}`; d = `OS ${esc(p.l.codigo_os)} · cód. ${esc(p.l.codigo_produto)} · ${fq(p.l.quantidade)} pç já apareceu em outro fechamento.`; }
+    if (p.tipo === 'frac') { t = `Quantidade fracionada: ${esc(p.banca)}`; d = `OS ${esc(p.l.codigo_os)} · cód. ${esc(p.l.codigo_produto)} · ${fq(p.l.quantidade)} pç. Mantido como veio.`; }
+    if (p.tipo === 'multi') { t = `Arquivo com mais de uma banca`; d = `${esc(p.a.nome_arquivo)}: ${esc(p.a.nomes_banca)}`; }
+    if (p.tipo === 'nome') { t = `Conferir arquivo: ${esc(p.a.nome_arquivo)}`; d = `O nome do arquivo parece ser de ${esc(p.parece)}, mas os dados dentro são de ${esc(p.banca)}.`; }
+    return `<div class="pend y"><div class="t">${t}</div><div class="d">${d}</div>${ab ? `<div class="act"><button class="btn sm" data-act="conferir" data-k="${esc(p.chave)}">Conferido</button></div>` : ''}</div>`;
+  }).join('');
+  const bn = id => B.bancas.find(b => b.id === id)?.nome;
+  const nota = (a, antiga) => { const s = sugestao(a.texto); const f = antiga ? B.fechamentos.find(x => x.id === a.fechamento_id) : null;
+    return `<div class="pend ${antiga ? '' : 'y'}"><div class="t">“${esc(a.texto)}”</div><div class="d">${esc(bn(a.banca_id) || '')}${f ? ' · desde ' + fd(f.data) : ''}${s.preco ? ' · sugestão de preço: só vale depois de confirmada na Tabela' : ''}</div>
+    ${ab ? `<div class="act">${s.tipo && a.banca_id ? `<button class="btn sm" data-act="notaAjuste" data-id="${esc(a.id)}">Lançar como ${esc(s.tipo)}${s.valor ? ' ' + brl(s.valor) : ''}</button>` : ''}
+    <button class="btn sm lnk" data-act="notaSit" data-id="${esc(a.id)}" data-s="aplicado">Resolvida</button><button class="btn sm lnk" data-act="notaSit" data-id="${esc(a.id)}" data-s="descartado">Descartar</button></div>` : ''}</div>`; };
+  const notas = C.anot.map(a => nota(a)).join(''), antigas = S.f.antigas.map(a => nota(a, true)).join('');
+  const vazio = !red && !yel && !notas;
+  return `<section class="card"><h3>Pendências ${!ab ? '' : C.red.length ? `<span class="pill" style="background:var(--redbg);color:var(--red)">${C.red.length} bloqueiam</span>` : '<span class="pill p-pago">nada bloqueando</span>'}</h3><div class="cbody">
+    ${red ? `<div class="gl">Resolver antes de aprovar</div>${red}` : ''}
+    ${yel ? `<div class="gl">Conferir</div>${yel}` : ''}
+    ${notas ? `<div class="gl">Anotações dos brutos</div>${notas}` : ''}
+    ${vazio ? '<p class="muted small">Nenhuma pendência nesta quinzena.</p>' : ''}
+    ${antigas ? `<details style="margin-top:12px"><summary class="small"><b>De quinzenas anteriores (${S.f.antigas.length})</b></summary><div style="margin-top:8px">${antigas}</div></details>` : ''}
+    ${ab ? `<button class="btn sm lnk" data-act="novaNota" style="margin-top:8px">+ Registrar pendência</button>` : ''}
+  </div></section>`;
+}
+
+function vBancas() {
+  const B = S.base, ap = id => B.apelidos.filter(a => a.banca_id === id);
+  return `<div class="head"><div><h1>Bancas</h1><p class="sub">${B.bancas.filter(b => b.ativa).length} ativas. Os apelidos são as grafias que já vieram no NomeBanca dos brutos; o app reconhece qualquer uma delas.</p></div><button class="btn pri" data-act="editBanca">Nova banca</button></div>
+  <div class="card scroll"><table class="stack"><thead><tr><th>Nº</th><th>Banca</th><th>Apelidos nos brutos</th><th>PIX</th><th>Favorecido</th><th>Situação</th><th></th></tr></thead><tbody>
+  ${B.bancas.map(b => `<tr style="${b.ativa ? '' : 'color:var(--mute)'}"><td>${esc(b.numero ?? '')}</td><td><b>${esc(b.nome)}</b>${b.observacao ? `<div class="muted small">${esc(b.observacao)}</div>` : ''}</td>
+    <td>${ap(b.id).map(a => `<span class="chip">${esc(a.apelido)}</span>`).join('')}</td><td>${b.pix ? esc(b.pix) : '<span class="warn">sem PIX</span>'}</td><td>${esc(b.favorecido || '')}</td><td>${b.ativa ? 'Ativa' : 'Inativa'}</td>
+    <td><button class="btn sm" data-act="editBanca" data-id="${esc(b.id)}">Editar</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function vPrecos() {
+  const B = S.base; if (!S.precoBanca || !B.bancas.find(b => b.id === S.precoBanca)) S.precoBanca = B.bancas[0]?.id;
+  const bid = S.precoBanca, ix = indices(), q = n(S.busca);
+  const ref = val('vigData') || (S.f?.fech?.status === 'aberto' ? S.f.fech.data : hoje());
+  const prods = B.produtos.filter(p => !q || n(p.codigo + ' ' + p.descricao).includes(q)).sort((a,b) => String(a.codigo).localeCompare(String(b.codigo), 'pt', {numeric: true}) || a.descricao.localeCompare(b.descricao));
+  const regras = B.regras.filter(r => r.banca_id === bid).sort((a,b) => n(a.codigo).localeCompare(n(b.codigo), 'pt', {numeric: true}) || a.qtd_min - b.qtd_min || b.vigencia_inicio.localeCompare(a.vigencia_inicio));
+  return `<div class="head"><div><h1>Tabela de preços</h1><p class="sub">Preço combinado por banca e produto. Alterar um preço cria um novo valor a partir da data de vigência; os fechamentos anteriores continuam com o preço antigo.</p></div>
+    <button class="btn" data-act="novoProduto">Novo produto</button></div>
+  <div class="row" style="margin-bottom:14px"><label class="small muted">Banca <select id="precoBanca">${B.bancas.map(b => `<option value="${esc(b.id)}" ${b.id === bid ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}</select></label>
+    <label class="small muted">Buscar produto <input id="busca" value="${esc(S.busca)}" placeholder="código ou nome"></label>
+    <label class="small muted">Novos preços valem a partir de <input type="date" id="vigData" value="${esc(ref)}"></label></div>
+  <div class="grid"><section class="card scroll"><table class="stack"><thead><tr><th>Código</th><th>Produto</th><th class="n">Preço vigente</th><th>Desde</th><th>Novo preço</th></tr></thead><tbody>
+  ${prods.map(p => { const ps = (ix.preco.get(bid + '|' + p.id) || []).sort((a,b) => b.vigencia_inicio.localeCompare(a.vigencia_inicio)); const cur = ps[0];
+    const temRegra = regras.some(r => n(r.codigo) === n(p.codigo));
+    return `<tr><td>${esc(p.codigo)}</td><td>${esc(p.descricao)}${temRegra ? '<div class="small" style="color:var(--slate)">usa regra por quantidade</div>' : ''}</td><td class="n">${cur ? brl(cur.preco) : '<span class="muted">—</span>'}</td>
+    <td class="small muted" title="${esc(ps.slice(1).map(x => brl(x.preco) + ' desde ' + fd(x.vigencia_inicio)).join(' · '))}">${cur ? fd(cur.vigencia_inicio) + (ps.length > 1 ? ' · ' + (ps.length - 1) + ' anterior(es)' : '') : ''}</td>
+    <td><div class="row" style="flex-wrap:nowrap"><input class="price" id="np-${esc(p.id)}" inputmode="decimal" placeholder="R$" aria-label="Novo preço"><button class="btn sm" data-act="precoTabela" data-id="${esc(p.id)}">Salvar</button></div></td></tr>`; }).join('')}
+  </tbody></table></section>
+  <div class="side-col">${cardDescontos(bid, ref)}<aside class="card"><h3>Regras por quantidade</h3><div class="cbody">
+    <p class="small muted" style="margin-top:0">A faixa vale para a quantidade de cada lançamento, não para a soma da quinzena, e tem prioridade sobre a tabela.</p>
+    ${regras.length ? `<table class="small"><thead><tr><th>Cód.</th><th>Faixa</th><th class="n">Preço</th><th>Desde</th><th></th></tr></thead><tbody>${regras.map(r => `<tr><td>${esc(r.codigo)}</td><td>${fq(r.qtd_min)} a ${+r.qtd_max >= 999999 ? 'sem limite' : fq(r.qtd_max)}</td><td class="n">${brl(r.preco)}</td><td>${fd(r.vigencia_inicio)}</td><td><button class="btn lnk" data-act="delRegra" data-id="${esc(r.id)}" aria-label="Remover">×</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Esta banca não tem regras.</p>'}
+    <div class="form" style="margin-top:12px"><label>Códigos (separados por vírgula)<input id="rgCod" placeholder="48, 49, 50"></label>
+      <div class="f2"><label>Qtd mínima<input id="rgMin" inputmode="decimal" value="1"></label><label>Qtd máxima<input id="rgMax" inputmode="decimal" placeholder="vazio = sem limite"></label></div>
+      <div class="f2"><label>Preço<input id="rgPreco" inputmode="decimal" placeholder="R$"></label><label>Vale a partir de<input type="date" id="rgVig" value="${esc(ref)}"></label></div>
+      <button class="btn" data-act="addRegra">Adicionar regra</button></div>
+  </div></aside></div></div>`;
+}
+function cardDescontos(bid, ref) {
+  const B = S.base, nb = B.bancas.find(b => b.id === bid)?.nome || '';
+  if (S.semTabelaDesc) return `<aside class="card"><h3>Descontos</h3><div class="cbody"><p class="small warn" style="white-space:normal">Para usar os descontos, rode o arquivo descontos.sql no SQL Editor do Supabase.</p></div></aside>`;
+  const ds = B.descontos.filter(d => d.banca_id === bid).sort((a,b) => String(b.criado_em).localeCompare(String(a.criado_em)));
+  const feitas = id => B.descAj.filter(a => a.desconto_id === id).length;
+  const hist = S.histDesc?.bid === bid ? S.histDesc.aj : null;
+  const fdata = id => fd(B.fechamentos.find(f => f.id === id)?.data);
+  const iso = id => B.fechamentos.find(f => f.id === id)?.data || '';
+  return `<aside class="card"><h3>Descontos <span class="muted small">${esc(nb)}</span></h3><div class="cbody">
+    ${ds.length ? `<table class="small" style="margin-bottom:8px"><thead><tr><th>Desconto</th><th class="n">Valor</th><th></th></tr></thead><tbody>
+    ${ds.map(d => { const f = feitas(d.id), n = +d.parcelas || 1, fim = f >= n, sit = !d.ativo ? 'Cancelado' : fim ? 'Concluído' : n > 1 ? `${f}/${n} lançadas` : 'Aguardando';
+      return `<tr style="${d.ativo && !fim ? '' : 'color:var(--mute)'}"><td><span style="font-weight:500">${esc(d.nome)}</span>${d.descricao ? `<div class="muted">${esc(d.descricao)}</div>` : ''}<div class="muted">desde ${fd(d.inicio)} · ${sit}</div></td>
+        <td class="n">${brl(d.valor_total)}<div class="muted">${n > 1 ? `${n}x de ${brl(d.valor_total / n)}` : 'à vista'}</div></td>
+        <td>${d.ativo && !fim ? `<button class="btn lnk" data-act="cancelarDesc" data-id="${esc(d.id)}" title="Cancelar as próximas parcelas" aria-label="Cancelar desconto">×</button>` : ''}</td></tr>`; }).join('')}
+    </tbody></table>` : '<p class="small muted" style="margin-top:0">Nenhum desconto cadastrado para esta banca.</p>'}
+    <details style="margin:4px 0 14px"><summary class="small">Histórico de descontos lançados${hist ? ` (${hist.length})` : ''}</summary>
+      ${hist ? (hist.length ? `<table class="small" style="margin-top:6px"><tbody>${hist.sort((a,b) => iso(b.fechamento_id).localeCompare(iso(a.fechamento_id))).map(a => `<tr><td>${fdata(a.fechamento_id)}</td><td>${esc(a.tipo)}</td><td class="n">${brl(a.valor)}</td><td style="width:1%"><button class="btn lnk" data-act="excluirHist" data-id="${esc(a.id)}" title="Excluir lançamento" aria-label="Excluir lançamento">×</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Nenhum desconto lançado.</p>') : '<p class="small muted">Carregando…</p>'}
+    </details>
+    <button class="btn pri" style="width:100%" data-act="formDesconto" data-ref="${esc(ref)}">Cadastrar desconto</button>
+  </div></aside>`;
+}
+function vHist() {
+  const fs = S.base.fechamentos, max = Math.max(1, ...fs.map(f => +f.total_pagar || 0));
+  return `<div class="head"><div><h1>Histórico de fechamentos</h1><p class="sub">Totais gravados na aprovação de cada quinzena. Clique na data para abrir o fechamento.</p></div></div>
+  <div class="card scroll"><table class="stack"><thead><tr><th>Fechamento</th><th>Status</th><th class="n">Peças</th><th class="n">Produtos</th><th class="n">Extras</th><th class="n">Descontos</th><th class="n">A pagar</th><th style="width:28%">Evolução</th></tr></thead><tbody>
+  ${fs.map(f => `<tr><td><a href="#fechamento" data-act="abrirFech" data-id="${esc(f.id)}">${fd(f.data)}</a></td><td><span class="pill p-${esc(f.status)}">${esc(f.status)}</span></td>
+    ${f.total_pagar == null ? '<td colspan="5" class="muted">em aberto</td><td></td>' : `<td class="n">${fq(f.total_qtd)}</td><td class="n">${brl(f.total_produtos)}</td><td class="n">${brl(f.total_extras)}</td><td class="n">${brl(f.total_descontos)}</td><td class="n"><b>${brl(f.total_pagar)}</b></td><td><div class="bar" style="width:${(100 * f.total_pagar / max).toFixed(1)}%"></div></td>`}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function vUsers() {
+  const us = S.usuarios || [];
+  return `<div class="head"><div><h1>Usuários</h1><p class="sub">Para cadastrar alguém, crie o usuário no Supabase em Authentication › Users › Add user. Ele aparece aqui como Produção; ajuste o perfil abaixo.</p></div></div>
+  <div class="card scroll"><table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th></tr></thead><tbody>
+  ${us.map(u => `<tr><td>${esc(u.nome || '')}</td><td>${esc(u.email || '')}</td><td><select data-papel="${esc(u.id)}" aria-label="Perfil" ${u.id === S.user.id ? 'disabled' : ''}>${['admin','financeiro','producao'].map(p => `<option value="${p}" ${u.papel === p ? 'selected' : ''}>${({admin:'Administrador', financeiro:'Financeiro', producao:'Produção (só envia planilhas)'})[p]}</option>`).join('')}</select></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function vConfig() {
+  return `<div class="head"><div><h1>Importar a planilha atual</h1><p class="sub">Use uma vez para trazer a base mestra do último arquivo <b>TABELA_PRECOS_BANCAS_DD-MM-AAAA.xlsx</b>: Cadastro de Bancas (com PIX e grafias), Tabela de Preços, Regras por Quantidade e o histórico de Vales e Descontos. Pode repetir: o que já existe é atualizado, sem duplicar.</p></div></div>
+  <div class="card" style="max-width:720px"><div class="cbody form">
+    <label>Arquivo .xlsx<input type="file" id="planIn" accept=".xlsx"></label>
+    <label>Os preços e regras importados valem a partir de<input type="date" id="planVig" value="2026-11-25"></label>
+    <div><button class="btn pri" data-act="lerPlanilha">Ler planilha</button></div>
+    <div id="planRes"></div>
+  </div></div>`;
+}
+function vEnviar() {
+  const f = S.prodFech, meus = S.meusArqs || [];
+  return `<div class="head"><div><h1>Enviar planilhas de baixa</h1><p class="sub">${f ? `Fechamento aberto: <b>${fd(f.data)}</b>. Envie uma planilha por banca, do jeito que sai do sistema. Pode enviar o .zip com todas.` : 'Não há fechamento aberto no momento. Fale com o financeiro.'}</p></div></div>
+  ${f ? `<div class="card" style="max-width:720px;margin-bottom:18px"><div class="cbody"><label class="drop" id="drop"><input type="file" id="fileIn" multiple accept=".xlsx,.xls,.csv,.zip" hidden><b>Arraste as planilhas aqui</b><br><span class="small">ou clique para escolher</span></label></div></div>
+  <div class="card" style="max-width:720px"><h3>Seus envios nesta quinzena</h3><div class="scroll"><table class="stack"><thead><tr><th>Arquivo</th><th>Enviado</th><th class="n">Linhas</th><th class="n">Peças</th><th>Situação</th></tr></thead><tbody>
+  ${meus.length ? meus.map(a => `<tr><td>${esc(a.nome_arquivo)}</td><td>${new Date(a.enviado_em).toLocaleString('pt-BR')}</td><td class="n">${a.linhas}</td><td class="n">${fq(a.pecas)}</td><td>${a.status === 'ativo' ? (a.banca_id ? '<span class="ok">Recebido</span>' : 'Recebido — o financeiro vai conferir o nome da banca') : esc(a.status)}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">Nenhum envio ainda.</td></tr>'}
+  </tbody></table></div></div>` : ''}`;
+}
+async function carregarProducao() {
+  const fs = await DB.sel('fechamentos', {eq: {status: 'aberto'}});
+  S.prodFech = fs.filter(f => !f.legado).sort((a,b) => b.data.localeCompare(a.data))[0] || null;
+  S.meusArqs = S.prodFech ? (await DB.sel('arquivos', {eq: {fechamento_id: S.prodFech.id, ...(DB.demo ? {} : {enviado_por: S.user.id})}})).sort((a,b) => String(b.enviado_em).localeCompare(String(a.enviado_em))) : [];
+  render();
+}
+
+/* ---------- ações ---------- */
+const run = fn => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+const A = {
+  sair: run(async () => { if (!DB.demo) await DB.sb.auth.signOut(); location.hash = ''; location.reload(); }),
+  zeros: () => { S.zeros = !S.zeros; render(); },
+  toggleMini: () => { S.mini = !S.mini; try { localStorage.setItem('bancas_menu', S.mini ? 'mini' : ''); } catch (e) {} render(); },
+  tema: () => { const t = temaAtual() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('bancas_tema', t); } catch (e) {} render(); },
+  drawer: el => { S.drawer = el.dataset.d; render(); },
+  fecharDrawer: () => { S.drawer = null; render(); },
+  toggle: el => { const id = el.dataset.id; S.aberta.has(id) ? S.aberta.delete(id) : S.aberta.add(id); render(); },
+  abrirFech: el => { S.curId = el.dataset.id; S.view = 'fechamento'; reload(); },
+  simular: run(async () => {
+    if (S.papel === 'producao' && !S.prodFech) return toast('Sem fechamento aberto.', true);
+    const fid = S.papel === 'producao' ? S.prodFech.id : S.curId;
+    if (!fid) return toast('Crie um fechamento primeiro.', true);
+    const aoa = bruto('DENISE', [['2901','10','SHORT TACTEL MASC','35,00'], ['2902','11','SHORT TACTEL FEM','48'], ['2903','999','REGATA DRY FIT','20']], [[1, 11, 'VALE 50']]);
+    await enviarBrutos([parseBruto(aoa, 'DENISE baixa.xlsx')], fid);
+    toast('Bruto de exemplo da Denise enviado: 3 linhas, um produto novo e um vale anotado.');
+    S.papel === 'producao' ? carregarProducao() : reload();
+  }),
+  novoFech: () => { const d = new Date(), dia = d.getDate(), alvo = dia < 10 ? new Date(d.getFullYear(), d.getMonth(), 10) : dia < 25 ? new Date(d.getFullYear(), d.getMonth(), 25) : new Date(d.getFullYear(), d.getMonth() + 1, 10);
+    modal(`<h2>Novo fechamento</h2><div class="form"><label>Data do fechamento<input type="date" id="nfData" value="${alvo.toISOString().slice(0,10)}"></label>
+    <p class="small muted" style="margin:0">A partir daí a produção já pode enviar as planilhas da quinzena.</p><div class="row"><button class="btn pri" data-act="criarFech">Criar</button><button class="btn" data-act="fechar">Cancelar</button></div></div>`); },
+  criarFech: run(async () => { const d = val('nfData'); if (!d) return toast('Informe a data.', true);
+    const ex = S.base.fechamentos.find(f => f.data === d); if (ex) { S.curId = ex.id; closeModal(); return reload(); }
+    const [f] = await DB.ins('fechamentos', [{data: d, status: 'aberto', legado: false}]); S.curId = f.id; closeModal(); toast('Fechamento de ' + fd(d) + ' criado.'); reload(); }),
+  fechar: closeModal,
+  aprovar: () => { const C = compute(); if (C.red.length) return;
+    modal(`<h2>Aprovar o fechamento de ${fd(S.f.fech.data)}?</h2><p>Total a pagar <b>${brl(C.tot.pagar)}</b> para ${C.rows.filter(r => r.pagar > 0).length} bancas.</p>
+    ${C.yel.length || C.anot.length ? `<p class="warn" style="white-space:normal">Ainda há ${C.yel.length} aviso(s) para conferir e ${C.anot.length} anotação(ões) em aberto. Elas continuam aparecendo nos próximos fechamentos.</p>` : ''}
+    <p class="small muted">Depois de aprovado, o fechamento fica travado para edição e libera a marcação dos pagamentos.</p><div class="row"><button class="btn pri" data-act="confAprovar">Aprovar</button><button class="btn" data-act="fechar">Voltar</button></div>`); },
+  confAprovar: run(async () => { const C = compute();
+    const retrato = {tot: C.tot, rows: C.rows.filter(r => r.qtd || r.aj.length || r.pagar).map(r => ({banca_id: r.b.id, nome: r.b.nome, numero: r.b.numero, qtd: r.qtd, prod: r.prod, extra: r.extra, desc: r.desc, pagar: r.pagar, pix: r.b.pix || '', fav: r.b.favorecido || ''}))};
+    await DB.upd('fechamentos', S.curId, {status: 'aprovado', retrato, total_qtd: C.tot.qtd, total_produtos: C.tot.prod, total_extras: C.tot.extra, total_descontos: C.tot.desc, total_pagar: C.tot.pagar, aprovado_em: new Date().toISOString(), aprovado_por: S.user?.id || null});
+    closeModal(); toast('Fechamento aprovado. Agora é só marcar os pagamentos.'); reload(); }),
+  reabrir: run(async () => { await DB.upd('fechamentos', S.curId, {status: 'aberto', retrato: null, total_qtd: null, total_produtos: null, total_extras: null, total_descontos: null, total_pagar: null}); toast('Fechamento reaberto.'); reload(); }),
+  exportar: () => { const C = compute(), F = S.f.fech, ret = F.status !== 'aberto' && F.retrato;
+    const rows = ret ? F.retrato.rows : C.rows.map(r => ({numero: r.b.numero, nome: r.b.nome, qtd: r.qtd, prod: r.prod, extra: r.extra, desc: r.desc, pagar: r.pagar, pix: r.b.pix || '', fav: r.b.favorecido || ''}));
+    const aoa = [['Nº','Banca','Qtd','R$ Produtos','R$ Extras','R$ Descontos','A Pagar','PIX','Favorecido'], ...rows.map(r => [r.numero ?? '', r.nome, r.qtd, +r.prod.toFixed(2), +r.extra.toFixed(2), +r.desc.toFixed(2), +r.pagar.toFixed(2), r.pix, r.fav])];
+    S.exp = aoa;
+    modal(`<h2>Exportar pagamento de ${fd(F.data)}</h2><p class="small muted">Planilha com uma linha por banca: quantidade, valores, PIX e favorecido.</p>
+      <div class="row"><button class="btn pri" data-act="baixarXlsx">Baixar .xlsx</button><button class="btn" data-act="copiarTab">Copiar tabela</button><button class="btn" data-act="fechar">Fechar</button></div>
+      <p class="small muted">Se o download não começar (na demonstração ele fica bloqueado), use “Copiar tabela” e cole no Excel.</p>`); },
+  baixarXlsx: () => { if (!window.XLSX) return toast('Biblioteca de planilhas indisponível.', true); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(S.exp), 'Pagamento às Bancas'); try { XLSX.writeFile(wb, 'PAGAMENTO_BANCAS_' + fd(S.f.fech.data).replace(/\//g, '-') + '.xlsx'); } catch (e) { toast('Download bloqueado aqui. Use Copiar tabela.', true); } },
+  copiarTab: run(async () => { await navigator.clipboard.writeText(S.exp.map(r => r.map(c => typeof c === 'number' ? String(c).replace('.', ',') : c).join('\t')).join('\n')); toast('Tabela copiada. Cole no Excel.'); }),
+  addAjuste: run(async el => { const b = el.dataset.id, v = num(val('ajV-' + b)), m = val('ajM-' + b).trim(), t = val('ajT-' + b);
+    if (!(v > 0)) return toast('Informe um valor maior que zero.', true); if (!m) return toast('O motivo é obrigatório.', true);
+    await DB.ins('ajustes', [{fechamento_id: S.curId, banca_id: b, tipo: t, valor: v, motivo: m, origem: 'Lançado no app', criado_por: S.user?.id || null}]); toast(t + ' lançado.'); reload(); }),
+  delAjuste: run(async el => { await DB.del('ajustes', el.dataset.id); reload(); }),
+  adiarParcela: run(async el => { await DB.ins('conferencias', [{fechamento_id: S.curId, chave: 'adiar:' + el.dataset.d, conferido_por: S.user?.id || null}]); await DB.del('ajustes', el.dataset.id); toast('Parcela adiada para o próximo fechamento.'); reload(); }),
+  excluirHist: el => { const a = S.histDesc?.aj.find(x => x.id === el.dataset.id); if (!a) return;
+    const f = S.base.fechamentos.find(x => x.id === a.fechamento_id), fechado = f && f.status !== 'aberto';
+    modal(`<h2>Excluir lançamento?</h2><p>${esc(a.tipo)} de <b>${brl(a.valor)}</b> no fechamento de ${fd(f?.data)}.</p>
+      ${fechado ? '<p class="small warn" style="white-space:normal">Esse fechamento já foi aprovado. O valor pago que ficou registrado nele não muda; o lançamento só sai do histórico da banca.</p>' : '<p class="small muted">O valor a pagar da banca nesse fechamento é recalculado.</p>'}
+      ${a.desconto_id ? '<p class="small muted">É uma parcela de desconto programado: ela volta a ser lançada no próximo fechamento aberto.</p>' : ''}
+      <p class="small muted">Não dá para desfazer.</p>
+      <div class="row"><button class="btn red" data-act="confExcluirHist" data-id="${esc(a.id)}">Excluir</button><button class="btn" data-act="fechar">Cancelar</button></div>`); },
+  confExcluirHist: run(async el => { await DB.del('ajustes', el.dataset.id); closeModal(); toast('Lançamento excluído.'); await reload(); await carregarHistDesc(); render(); }),
+  formDesconto: el => { const nb = S.base.bancas.find(b => b.id === S.precoBanca)?.nome || '';
+    modal(`<h2>Cadastrar desconto</h2><p class="small muted">${esc(nb)}</p><div class="form">
+      <label>Nome do desconto<input id="dsNome" placeholder="Ex.: Adiantamento de dezembro"></label>
+      <label>Descrição<input id="dsDesc" placeholder="Opcional"></label>
+      <div class="f2"><label>Valor total<input id="dsValor" inputmode="decimal" placeholder="R$"></label><label>A partir do fechamento<input type="date" id="dsIni" value="${esc(el.dataset.ref || hoje())}"></label></div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="dsParc"> Parcelado?</label>
+      <label id="dsParcBox" hidden>Em quantas vezes<input id="dsVezes" inputmode="numeric" value="2"></label>
+      <p class="small muted" style="margin:0">Cada parcela é lançada sozinha como desconto da banca nos próximos fechamentos.</p>
+      <div class="row"><button class="btn pri" data-act="addDesconto">Cadastrar</button><button class="btn" data-act="fechar">Cancelar</button></div></div>`); },
+  addDesconto: run(async () => { const nome = val('dsNome').trim(), v = num(val('dsValor')), ini = val('dsIni'), parc = document.getElementById('dsParc').checked, vezes = parc ? parseInt(val('dsVezes')) : 1;
+    if (!nome) return toast('Informe o nome do desconto.', true); if (!(v > 0)) return toast('Informe o valor.', true); if (!ini) return toast('Informe a partir de qual fechamento.', true);
+    if (parc && !(vezes >= 2)) return toast('Informe em quantas vezes (2 ou mais).', true);
+    await DB.ins('descontos_programados', [{banca_id: S.precoBanca, nome, descricao: val('dsDesc').trim() || null, valor_total: v, parcelas: vezes, inicio: ini, ativo: true, criado_por: S.user?.id || null, criado_em: new Date().toISOString()}]);
+    closeModal(); toast(parc ? `Desconto cadastrado em ${vezes}x de ${brl(v / vezes)}.` : 'Desconto cadastrado.'); await reload(); await carregarHistDesc(); render(); }),
+  cancelarDesc: run(async el => { await DB.upd('descontos_programados', el.dataset.id, {ativo: false}); toast('Desconto cancelado. Parcelas já lançadas continuam nos fechamentos.'); reload(); }),
+  arqStatus: run(async el => { await DB.upd('arquivos', el.dataset.id, {status: el.dataset.s}); reload(); }),
+  excluirRepetidas: run(async el => { const p = compute().red[+el.dataset.i]; if (!p || p.tipo !== 'dup') return; for (const id of p.ids.slice(1)) await DB.del('lancamentos', id); toast(`${p.ids.length - 1} linha(s) repetida(s) excluída(s).`); reload(); }),
+  conferir: run(async el => { await DB.ins('conferencias', [{fechamento_id: S.curId, chave: el.dataset.k, conferido_por: S.user?.id || null}]); reload(); }),
+  substituir: run(async el => { const p = compute().red[+el.dataset.i]; const arr = p.arqs; for (const a of arr.slice(0, -1)) await DB.upd('arquivos', a.id, {status: 'substituido'}); toast('Mantida só ' + arr[arr.length - 1].nome_arquivo + '.'); reload(); }),
+  vincular: run(async el => { const p = compute().red[+el.dataset.i], bid = val('unk-' + el.dataset.i); if (!bid) return toast('Escolha a banca.', true); await vincular(p, bid); }),
+  novaBancaDe: el => { const p = compute().red[+el.dataset.i]; S.vincPend = p; formBanca(null, p.nome); },
+  salvarPreco: run(async el => { const p = compute().red[+el.dataset.i], v = num(val('sem-' + el.dataset.i)); if (!(v >= 0) || isNaN(v)) return toast('Informe o preço.', true);
+    let prod = S.base.produtos.find(x => x.chave === chave(p.codigo, p.produto));
+    if (!prod) [prod] = await DB.ins('produtos', [{codigo: String(p.codigo).trim(), descricao: String(p.produto).trim(), chave: chave(p.codigo, p.produto)}]);
+    await gravarPreco(p.banca_id, prod.id, v, S.f.fech.data); toast('Preço gravado na Tabela.'); reload(); }),
+  precoTabela: run(async el => { const v = num(val('np-' + el.dataset.id)), d = val('vigData'); if (isNaN(v)) return toast('Informe o preço.', true); if (!d) return toast('Informe a data de vigência.', true);
+    await gravarPreco(S.precoBanca, el.dataset.id, v, d); toast('Preço salvo a partir de ' + fd(d) + '.'); await reload(); }),
+  addRegra: run(async () => { const cods = val('rgCod').split(/[,;\s]+/).map(s => s.trim()).filter(Boolean), mi = num(val('rgMin')), ma = val('rgMax').trim() ? num(val('rgMax')) : 999999, pr = num(val('rgPreco')), d = val('rgVig');
+    if (!cods.length || isNaN(mi) || isNaN(ma) || isNaN(pr) || !d) return toast('Preencha códigos, faixa, preço e data.', true);
+    S.base.regras.push(...await DB.ins('regras_qtd', cods.map(c => ({banca_id: S.precoBanca, codigo: c, qtd_min: mi, qtd_max: ma, preco: pr, vigencia_inicio: d})))); toast('Regra adicionada para ' + cods.length + ' código(s).'); render(); }),
+  delRegra: run(async el => { await DB.del('regras_qtd', el.dataset.id); S.base.regras = S.base.regras.filter(r => r.id !== el.dataset.id); render(); }),
+  novoProduto: () => modal(`<h2>Novo produto</h2><div class="form"><div class="f2"><label>Código<input id="npCod"></label><label>Descrição<input id="npDesc"></label></div><div class="row"><button class="btn pri" data-act="salvarProduto">Salvar</button><button class="btn" data-act="fechar">Cancelar</button></div></div>`),
+  salvarProduto: run(async () => { const c = val('npCod').trim(), d = val('npDesc').trim(); if (!c || !d) return toast('Informe código e descrição.', true);
+    if (S.base.produtos.find(p => p.chave === chave(c, d))) return toast('Esse produto já existe.', true);
+    S.base.produtos.push(...await DB.ins('produtos', [{codigo: c, descricao: d, chave: chave(c, d)}])); closeModal(); render(); }),
+  editBanca: el => formBanca(el.dataset.id ? S.base.bancas.find(b => b.id === el.dataset.id) : null),
+  salvarBanca: run(async el => salvarBanca(el.dataset.id || null)),
+  notaAjuste: el => { const a = [...S.f.anotacoes, ...S.f.antigas].find(x => x.id === el.dataset.id), s = sugestao(a.texto);
+    modal(`<h2>Lançar anotação como ajuste</h2><p class="small muted">“${esc(a.texto)}”</p><div class="form"><div class="f2"><label>Tipo<select id="naT">${TIPOS.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Valor<input id="naV" inputmode="decimal" value="${s.valor ?? ''}"></label></div>
+    <label>Motivo<input id="naM" value="${esc(a.texto)}"></label><div class="row"><button class="btn pri" data-act="confNota" data-id="${esc(a.id)}">Lançar</button><button class="btn" data-act="fechar">Cancelar</button></div></div>`); },
+  confNota: run(async el => { const a = [...S.f.anotacoes, ...S.f.antigas].find(x => x.id === el.dataset.id), v = num(val('naV')), m = val('naM').trim();
+    if (!(v > 0)) return toast('Informe o valor.', true); if (!m) return toast('Informe o motivo.', true);
+    await DB.ins('ajustes', [{fechamento_id: S.curId, banca_id: a.banca_id, tipo: val('naT'), valor: v, motivo: m, origem: 'Anotação do bruto', criado_por: S.user?.id || null}]);
+    await DB.upd('anotacoes', a.id, {situacao: 'aplicado'}); closeModal(); toast('Lançado e anotação marcada como resolvida.'); reload(); }),
+  notaSit: run(async el => { await DB.upd('anotacoes', el.dataset.id, {situacao: el.dataset.s}); reload(); }),
+  novaNota: () => modal(`<h2>Registrar pendência</h2><div class="form"><label>Banca (opcional)<select id="nnB"><option value="">—</option>${S.base.bancas.map(b => `<option value="${esc(b.id)}">${esc(b.nome)}</option>`).join('')}</select></label><label>O que falta resolver<textarea id="nnT" rows="3"></textarea></label><div class="row"><button class="btn pri" data-act="salvarNota">Registrar</button><button class="btn" data-act="fechar">Cancelar</button></div></div>`),
+  salvarNota: run(async () => { const t = val('nnT').trim(); if (!t) return toast('Descreva a pendência.', true); await DB.ins('anotacoes', [{fechamento_id: S.curId, banca_id: val('nnB') || null, texto: t, situacao: 'aguardando', criado_por: S.user?.id || null}]); closeModal(); reload(); }),
+  lerPlanilha: run(lerPlanilhaAtual),
+  confImport: run(confirmarImport)
+};
+async function gravarPreco(bid, pid, v, d) {
+  const ex = S.base.precos.find(p => p.banca_id === bid && p.produto_id === pid && p.vigencia_inicio === d);
+  if (ex) { await DB.upd('precos', ex.id, {preco: v}); ex.preco = v; } else S.base.precos.push(...await DB.ins('precos', [{banca_id: bid, produto_id: pid, preco: v, vigencia_inicio: d, criado_por: S.user?.id || null}]));
+}
+async function addApelido(bid, txt) { const k = n(txt); if (!k || S.base.apelidos.find(a => a.apelido_norm === k)) return; S.base.apelidos.push(...await DB.ins('banca_apelidos', [{banca_id: bid, apelido: String(txt).trim(), apelido_norm: k}])); }
+async function vincular(p, bid) {
+  for (const cru of p.crus) { await addApelido(bid, cru || p.nome); await DB.updWhere('lancamentos', {fechamento_id: S.curId, banca_id: null, nome_banca: cru}, {banca_id: bid}); }
+  for (const a of S.f.arquivos.filter(a => !a.banca_id && n(a.nomes_banca) === p.norm)) await DB.upd('arquivos', a.id, {banca_id: bid});
+  for (const a of S.f.anotacoes.filter(x => !x.banca_id && S.f.arquivos.find(f => f.id === x.arquivo_id && n(f.nomes_banca) === p.norm))) await DB.upd('anotacoes', a.id, {banca_id: bid});
+  toast('“' + p.nome + '” vinculado. Nas próximas quinzenas o app reconhece sozinho.'); reload();
+}
+function formBanca(b, nomeSug) {
+  const ap = b ? S.base.apelidos.filter(a => a.banca_id === b.id).map(a => a.apelido).join(', ') : (nomeSug || '');
+  const prox = Math.max(0, ...S.base.bancas.map(x => +x.numero || 0)) + 1;
+  const nome = b?.nome || (nomeSug ? String(nomeSug).toLowerCase().replace(/^banca\s+/, '').replace(/(^|\s)\S/g, c => c.toUpperCase()) : '');
+  modal(`<h2>${b ? 'Editar banca' : 'Nova banca'}</h2><div class="form">
+    <div class="f2"><label>Nº<input id="bNum" inputmode="numeric" value="${esc(b?.numero ?? prox)}"></label><label>Nome padrão<input id="bNome" value="${esc(nome)}"></label></div>
+    <div class="f2"><label>Chave PIX<input id="bPix" value="${esc(b?.pix || '')}"></label><label>Favorecido<input id="bFav" value="${esc(b?.favorecido || '')}"></label></div>
+    <label>Apelidos nos brutos (separados por vírgula)<input id="bAp" value="${esc(ap)}"></label>
+    <label>Observação<input id="bObs" value="${esc(b?.observacao || '')}"></label>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="bAtiva" ${!b || b.ativa ? 'checked' : ''}> Banca ativa</label>
+    ${!b ? '<p class="small muted" style="margin:0">Antes de criar, confira se a banca já não produziu com outro nome: ela pode já ter PIX cadastrado.</p>' : ''}
+    <div class="row"><button class="btn pri" data-act="salvarBanca" data-id="${esc(b?.id || '')}">Salvar</button><button class="btn" data-act="fechar">Cancelar</button></div></div>`);
+}
+async function salvarBanca(id) {
+  const d = {numero: parseInt(val('bNum')) || null, nome: val('bNome').trim(), pix: val('bPix').trim() || null, favorecido: val('bFav').trim() || null, observacao: val('bObs').trim() || null, ativa: document.getElementById('bAtiva').checked};
+  if (!d.nome) return toast('Informe o nome.', true);
+  if (S.base.bancas.find(b => n(b.nome) === n(d.nome) && b.id !== id)) return toast('Já existe uma banca com esse nome.', true);
+  let bid = id;
+  if (id) await DB.upd('bancas', id, d); else bid = (await DB.ins('bancas', [d]))[0].id;
+  const novos = [d.nome, ...val('bAp').split(',')].map(s => s.trim()).filter(Boolean);
+  const keep = new Set(novos.map(n));
+  for (const a of S.base.apelidos.filter(a => a.banca_id === bid && !keep.has(a.apelido_norm))) { await DB.del('banca_apelidos', a.id); S.base.apelidos = S.base.apelidos.filter(x => x.id !== a.id); }
+  for (const t of novos) { const o = S.base.apelidos.find(a => a.apelido_norm === n(t)); if (o && o.banca_id !== bid) return toast('O apelido “' + t + '” já pertence a outra banca.', true); await addApelido(bid, t); }
+  closeModal();
+  if (S.vincPend && !id) { const p = S.vincPend; S.vincPend = null; await loadBase(); return vincular(p, bid); }
+  toast('Banca salva.'); reload();
+}
+
+/* ---------- importação da planilha atual ---------- */
+async function lerPlanilhaAtual() {
+  const f = document.getElementById('planIn').files[0]; if (!f) return toast('Escolha o arquivo.', true);
+  if (!window.XLSX) return toast('Biblioteca de planilhas indisponível.', true);
+  const wb = XLSX.read(await f.arrayBuffer(), {type: 'array', cellDates: true});
+  const aba = re => { const sn = wb.SheetNames.find(s => re.test(n(s))); return sn ? XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, defval: ''}) : null; };
+  const out = {bancas: [], precos: [], regras: [], vales: [], avisos: []};
+  const cad = aba(/CADASTRO/);
+  if (!cad) throw new Error('não encontrei a aba Cadastro de Bancas');
+  const hc = cad.findIndex(r => /^NOME/.test(n(r[0])) && /BRUTO|NOME/.test(n(r[1])));
+  cad.slice(hc + 1).forEach((r, i) => { const nome = cellTxt(r[0]); if (!nome || /^TOTAL/.test(n(nome))) return; out.bancas.push({numero: i + 1, nome, bruto: cellTxt(r[1]), col: cellTxt(r[2]), pix: cellTxt(r[3]), fav: cellTxt(r[4]), obs: cellTxt(r[5])}); });
+  const porCol = new Map(); out.bancas.forEach(b => { porCol.set(n(b.col || b.nome), b); porCol.set(n(b.nome), b); });
+  const tab = aba(/TABELA/);
+  if (tab) { const hr = tab.findIndex(r => r.some(c => n(c) === 'CHAVE')); const h = tab[hr] || []; const ci = h.findIndex(c => n(c) === 'CHAVE');
+    for (const r of tab.slice(hr + 1)) { const cod = cellTxt(r[0]), prod = cellTxt(r[1]); if (!cod || !prod) continue;
+      for (let j = 2; j < ci; j++) { const b = porCol.get(n(h[j])); const v = r[j]; if (!b) { if (cellTxt(h[j]) && !out.avisos.includes('Coluna sem banca no Cadastro: ' + cellTxt(h[j]))) out.avisos.push('Coluna sem banca no Cadastro: ' + cellTxt(h[j])); continue; }
+        const p = num(v); if (cellTxt(v) && !isNaN(p) && !/VARI/i.test(cellTxt(v))) out.precos.push({banca: b.nome, cod, prod, preco: p}); } } }
+  else out.avisos.push('Aba Tabela de Preços não encontrada');
+  const reg = aba(/REGRA/);
+  if (reg) { const hr = reg.findIndex(r => r.map(n).includes('BANCA')); for (const r of reg.slice(hr + 1)) { const b = porCol.get(n(r[0])); if (!b || !cellTxt(r[1])) continue; out.regras.push({banca: b.nome, cod: cellTxt(r[1]), min: num(r[3]), max: isNaN(num(r[4])) ? 999999 : num(r[4]), preco: num(r[5]), obs: cellTxt(r[6])}); } }
+  const vl = aba(/VALES/);
+  if (vl) { const hr = vl.findIndex(r => n(r[0]).startsWith('FECHAMENTO') && r.map(n).includes('TIPO')); for (const r of vl.slice(hr + 1)) {
+    const d = r[0] instanceof Date ? r[0].toISOString().slice(0,10) : (cellTxt(r[0]).match(/^(\d{2})\/(\d{2})\/(\d{4})/) || []).slice(1).reverse().join('-');
+    const b = porCol.get(n(r[1])), v = num(r[3]); if (!d || !b || !(v > 0)) continue;
+    const t = TIPOS.find(x => n(x) === n(r[2])) || (/FRETE/.test(n(r[2])) ? 'Frete' : /VALE/.test(n(r[2])) ? 'Vale' : 'Desconto');
+    out.vales.push({data: d, banca: b.nome, tipo: t, valor: v, motivo: cellTxt(r[4]) || cellTxt(r[6]) || '(sem motivo — importado da planilha)', origem: 'Planilha: ' + (cellTxt(r[5]) || 'Vales e Descontos')}); } }
+  S.imp = out;
+  document.getElementById('planRes').innerHTML = `<div class="pend"><div class="t">Encontrado na planilha</div><div class="d">${out.bancas.length} bancas · ${out.precos.length} preços · ${out.regras.length} regras por quantidade · ${out.vales.length} vales/descontos</div>
+    ${out.avisos.length ? `<div class="d warn" style="white-space:normal">${out.avisos.map(esc).join('<br>')}</div>` : ''}<div class="act"><button class="btn sm pri" data-act="confImport">Importar agora</button></div></div>`;
+}
+async function confirmarImport() {
+  const o = S.imp, vig = val('planVig') || '2026-11-25'; let c = {b: 0, p: 0, r: 0, v: 0};
+  await loadBase();
+  const bid = {};
+  for (const b of o.bancas) {
+    const d = {numero: b.numero, nome: b.nome, pix: b.pix || null, favorecido: b.fav || null, observacao: b.obs || null, ativa: true};
+    const ex = S.base.bancas.find(x => n(x.nome) === n(b.nome));
+    if (ex) { await DB.upd('bancas', ex.id, d); bid[b.nome] = ex.id; } else { const [nb] = await DB.ins('bancas', [d]); S.base.bancas.push(nb); bid[b.nome] = nb.id; c.b++; }
+    for (const a of [b.nome, b.bruto, b.col]) if (a) await addApelido(bid[b.nome], a);
+  }
+  const prodId = new Map(S.base.produtos.map(p => [p.chave, p.id])), novos = [];
+  for (const p of o.precos) { const k = chave(p.cod, p.prod); if (!prodId.has(k)) { prodId.set(k, null); novos.push({codigo: p.cod, descricao: p.prod, chave: k}); } }
+  if (novos.length) (await DB.ins('produtos', novos)).forEach(p => prodId.set(p.chave, p.id));
+  const exP = new Set(S.base.precos.map(p => p.banca_id + '|' + p.produto_id + '|' + p.vigencia_inicio));
+  const np = o.precos.map(p => ({banca_id: bid[p.banca], produto_id: prodId.get(chave(p.cod, p.prod)), preco: p.preco, vigencia_inicio: vig})).filter(p => !exP.has(p.banca_id + '|' + p.produto_id + '|' + vig));
+  const vistos = new Set(); const np2 = np.filter(p => { const k = p.banca_id + '|' + p.produto_id; if (vistos.has(k)) return false; vistos.add(k); return true; });
+  if (np2.length) await DB.ins('precos', np2, false); c.p = np2.length;
+  const exR = new Set(S.base.regras.map(r => [r.banca_id, n(r.codigo), +r.qtd_min, +r.qtd_max, +r.preco].join('|')));
+  const nr = o.regras.map(r => ({banca_id: bid[r.banca], codigo: r.cod, qtd_min: r.min, qtd_max: r.max, preco: r.preco, vigencia_inicio: vig, observacao: r.obs || null})).filter(r => !exR.has([r.banca_id, n(r.codigo), +r.qtd_min, +r.qtd_max, +r.preco].join('|')));
+  if (nr.length) await DB.ins('regras_qtd', nr, false); c.r = nr.length;
+  const fid = {}; for (const f of S.base.fechamentos) fid[f.data] = f.id;
+  for (const d of [...new Set(o.vales.map(v => v.data))]) if (!fid[d]) { const [f] = await DB.ins('fechamentos', [{data: d, status: 'pago', legado: true}]); fid[d] = f.id; }
+  const exA = new Set((await DB.sel('ajustes')).map(a => [a.fechamento_id, a.banca_id, a.tipo, +a.valor, a.motivo].join('|')));
+  const na = o.vales.map(v => ({fechamento_id: fid[v.data], banca_id: bid[v.banca], tipo: v.tipo, valor: v.valor, motivo: v.motivo, origem: v.origem})).filter(a => !exA.has([a.fechamento_id, a.banca_id, a.tipo, +a.valor, a.motivo].join('|')));
+  if (na.length) await DB.ins('ajustes', na, false); c.v = na.length;
+  toast(`Importado: ${c.b} bancas novas, ${c.p} preços, ${c.r} regras, ${c.v} vales/descontos.`); S.view = 'bancas'; location.hash = 'bancas'; reload();
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click', e => { if (e.target.id === 'drw') { S.drawer = null; return render(); } const el = e.target.closest('[data-act]'); if (!el) return; if (el.dataset.act === 'toggle' && e.target.closest('input,select,button,a')) return; if (el.tagName === 'A') e.preventDefault(); A[el.dataset.act]?.(el, e); });
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'fileIn' && t.files.length) importar([...t.files]);
+  if (t.id === 'selFech') { S.curId = t.value; S.aberta.clear(); S.drawer = null; reload(); }
+  if (t.id === 'precoBanca') { S.precoBanca = t.value; S.histDesc = null; render(); await carregarHistDesc(); render(); }
+  if (t.id === 'dsParc') { const b = document.getElementById('dsParcBox'); if (b) b.hidden = !t.checked; }
+  if (t.id === 'demoPapel') { S.papel = t.value; S.user.email = {admin: 'admin@dulk.exemplo', financeiro: 'financeiro@dulk.exemplo', producao: 'producao@dulk.exemplo'}[t.value]; S.view = t.value === 'producao' ? 'enviar' : 'fechamento'; location.hash = S.view; t.value === 'producao' ? carregarProducao() : reload(); }
+  if (t.dataset.pago) { try { const bid = t.dataset.pago; if (t.checked) await DB.ins('pagamentos', [{fechamento_id: S.curId, banca_id: bid, valor: +t.dataset.valor, pago_por: S.user?.id || null}]); else { const p = S.f.pagamentos.find(x => x.banca_id === bid); if (p) await DB.del('pagamentos', p.id); }
+    await loadFech(); const ret = S.f.fech.retrato; const pend = (ret ? ret.rows : []).filter(r => r.pagar > 0 && !S.f.pagamentos.find(p => p.banca_id === r.banca_id));
+    if (ret && !pend.length && S.f.fech.status === 'aprovado') { await DB.upd('fechamentos', S.curId, {status: 'pago'}); toast('Todas as bancas pagas. Fechamento concluído.'); } else if (ret && S.f.fech.status === 'pago' && pend.length) await DB.upd('fechamentos', S.curId, {status: 'aprovado'});
+    reload(); } catch (err) { toast(err.message, true); } }
+  if (t.dataset.papel) { try { await DB.upd('perfis', t.dataset.papel, {papel: t.value}); toast('Perfil atualizado.'); } catch (err) { toast(err.message, true); } }
+});
+let buscaT; document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; clearTimeout(buscaT); buscaT = setTimeout(() => { const pos = e.target.selectionStart; render(); const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }, 250); } });
+document.addEventListener('dragover', e => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('on'); } });
+document.addEventListener('dragleave', e => { e.target.closest('#drop')?.classList.remove('on'); });
+document.addEventListener('drop', e => { const d = e.target.closest('#drop'); if (!d) return; e.preventDefault(); d.classList.remove('on'); if (e.dataTransfer.files.length) importar([...e.dataTransfer.files]); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#ov')) closeModal(); else if (S.drawer) { S.drawer = null; render(); } } if (e.key === 'Enter' && e.target.id === 'lgSenha') A.entrar?.(); });
+window.addEventListener('hashchange', async () => { const h = location.hash.slice(1); if (!S.user || !VIEWS().find(v => v[0] === h)) return; S.view = h; if (h === 'usuarios') await carregarUsuarios(); render(); if (h === 'precos') { await carregarHistDesc(); render(); } });
+async function carregarUsuarios() { try { S.usuarios = await DB.sel('perfis'); } catch (e) { toast(e.message, true); } }
+
+/* ---------- login e inicialização ---------- */
+function cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem('bancas_cfg') || '{}'); } catch (e) {} return {url: SUPABASE_URL || c.url || '', key: SUPABASE_ANON_KEY || c.key || ''}; }
+function telaLogin(msg) {
+  const c = cfg(), fixo = !!SUPABASE_URL;
+  $('#app').innerHTML = `<div class="login"><div class="brand"><span class="logo">D</span>Dulk</div><h1>Fechamento de Bancas</h1>
+  <p class="muted">Entre com o e-mail e a senha cadastrados pelo administrador.</p>${msg ? `<p class="warn" style="white-space:normal">${esc(msg)}</p>` : ''}
+  <div class="form"><label>E-mail<input id="lgEmail" type="email" autocomplete="username"></label><label>Senha<input id="lgSenha" type="password" autocomplete="current-password"></label>
+  <button class="btn pri" data-act="entrar" ${c.url && c.key ? '' : 'disabled'}>Entrar</button>
+  ${fixo ? '' : `<details ${c.url ? '' : 'open'}><summary class="small">Conexão com o Supabase</summary><div class="form" style="margin-top:8px"><label>Project URL<input id="cfgUrl" value="${esc(c.url)}" placeholder="https://xxxx.supabase.co"></label><label>anon public key<input id="cfgKey" value="${esc(c.key)}"></label><button class="btn" data-act="salvarCfg">Salvar conexão</button></div></details>`}
+  <p class="small muted" style="margin-top:20px">Quer só conhecer as telas? <a href="#" data-act="demo">Abrir a demonstração</a> com dados de exemplo.</p></div></div>`;
+}
+A.salvarCfg = () => { try { localStorage.setItem('bancas_cfg', JSON.stringify({url: val('cfgUrl').trim(), key: val('cfgKey').trim()})); } catch (e) { return toast('Não foi possível salvar neste navegador.', true); } location.reload(); };
+A.entrar = run(async () => {
+  const {error} = await DB.sb.auth.signInWithPassword({email: val('lgEmail').trim(), password: val('lgSenha')});
+  if (error) return toast(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message, true);
+  await iniciarSessao();
+});
+A.demo = () => iniciarDemo();
+A.conectar = () => telaLogin();
+async function iniciarSessao() {
+  const {data: {session}} = await DB.sb.auth.getSession();
+  if (!session) return telaLogin();
+  S.user = {id: session.user.id, email: session.user.email};
+  const p = (await DB.sel('perfis', {eq: {id: S.user.id}}))[0];
+  if (!p) return telaLogin('Seu usuário não tem perfil. Rode o schema.sql no Supabase e entre de novo.');
+  S.papel = p.papel; abrirInicial();
+}
+function abrirInicial() {
+  const h = location.hash.slice(1); S.view = VIEWS().find(v => v[0] === h) ? h : VIEWS()[0][0];
+  if (S.papel === 'producao') carregarProducao(); else { if (S.view === 'usuarios') carregarUsuarios().then(reload); else reload(); }
+}
+async function iniciarDemo() {
+  DB = MemStore({}); await semearDemo();
+  S.user = {id: 'u-admin', email: 'admin@dulk.exemplo'}; S.papel = 'admin';
+  S.usuarios = DB.db.perfis; location.hash = ''; abrirInicial();
+}
+function bruto(nome, linhas, notas = []) {
+  const aoa = [['DataBaixa','DataOS','CodigoOS','CodigoBanca','NomeBanca','CodigoProduto','Produto','Servico','QuantidadeBaixada']];
+  linhas.forEach((l, i) => aoa.push(['0' + (2 + (+l[0] % 6)) + '/12/2026', '20/11/2026', l[0], '1' + (nome.length % 9), nome, l[1], l[2], 'COSTURA', l[3]]));
+  notas.forEach(([r, c, t]) => { while (aoa.length <= r) aoa.push([]); const row = aoa[r]; while (row.length <= c) row.push(''); row[c] = t; });
+  return aoa;
+}
+async function semearDemo() {
+  const bancasDef = [
+    ['Abda', []], ['Carlos', ['BANCA CARLOS']], ['Claudia Monte Santo', ['CLAUDIA MS', 'MONTE SANTO']], ['Claudia Patrícia', ['CLAUDIA P']], ['Daiane', []], ['Denise', []], ['Elisangela', []],
+    ['Giovana', ['GIOVANA MATOS']], ['Guilherme Paulo (Interno)', ['GUILHERME']], ['Igor Corte', []], ['Igor Costura', []], ['Jenifer', []], ['João Pratápolis', ['JOAO PRATAPOLIS']],
+    ['Kauã Corte', []], ['Luan', []], ['Nara Bonfim', ['NARA']], ['Nilton', ['BANCA NILTON PRATÁPOLIS']], ['Regina', []], ['Sandra', []], ['Stefane', []]];
+  const bancas = await DB.ins('bancas', bancasDef.map(([nome], i) => ({numero: i + 1, nome, pix: nome === 'Luan' ? null : 'pix-exemplo-' + n(nome).split(' ')[0].toLowerCase() + '@exemplo', favorecido: nome === 'Nara Bonfim' ? 'Pedro A. Bonfim (conta de terceiro)' : nome.replace(/ \(Interno\)/, ''), observacao: nome.includes('Interno') ? 'Costura dentro da fábrica' : null, ativa: true})));
+  const B = Object.fromEntries(bancas.map(b => [b.nome, b.id]));
+  await DB.ins('banca_apelidos', bancasDef.flatMap(([nome, ap]) => [nome, ...ap].map(a => ({banca_id: B[nome], apelido: a.toUpperCase(), apelido_norm: n(a)}))));
+  const prodDef = [['48','CORTA VENTO CLASSICO MASC'],['49','CORTA VENTO CLASSICO FEM'],['58','CORTA VENTO CLASSICO INFANTIL'],['10','SHORT TACTEL MASC'],['11','SHORT TACTEL FEM'],['155','SHORT TACTEL 155 MASC'],['21','SHORT LINHO FEM'],['94','CALCA MOLETOM'],['190','CORTE DE BLUSA MOLETOM'],['256','ELASTIQUEIRA SHORT'],['37','DTF SHORT ESTAMPADO']];
+  const prods = await DB.ins('produtos', prodDef.map(([c, d]) => ({codigo: c, descricao: d, chave: chave(c, d)})));
+  const P = Object.fromEntries(prods.map(p => [p.codigo, p.id]));
+  const base = '2026-08-25', pr = [];
+  const put = (b, c, v, d = base) => pr.push({banca_id: B[b], produto_id: P[c], preco: v, vigencia_inicio: d});
+  ['Abda','Denise','Elisangela','Regina','Sandra','Stefane','Daiane','Claudia Patrícia','Luan','João Pratápolis','Nilton'].forEach(b => { put(b,'10',5.8); put(b,'11',5.8); put(b,'155',6.2); put(b,'21',5.3); });
+  put('Sandra','10',6.5,'2026-09-10'); put('Daiane','10',6.5,'2026-10-09'); put('Stefane','11',5.8);
+  ['10','11','21'].forEach(c => put('Claudia Monte Santo', c, 6));
+  put('Jenifer','10',5.3); put('Jenifer','21',5.3); put('Jenifer','10',6.0,'2026-11-25'); put('Jenifer','21',5.5,'2026-11-25'); put('Jenifer','256',0.7,'2026-11-25');
+  put('Nara Bonfim','10',5.8,'2026-11-25'); put('Nara Bonfim','11',5.8,'2026-11-25'); put('Nara Bonfim','21',5.3,'2026-11-25');
+  put('Giovana','11',5.8); put('Giovana','155',5.5); put('Igor Costura','155',6.7); put('Igor Corte','190',0.6); put('Kauã Corte','190',1.0);
+  put('Guilherme Paulo (Interno)','10',6); put('Guilherme Paulo (Interno)','11',6); put('Carlos','94',12.5);
+  await DB.ins('precos', pr);
+  await DB.ins('regras_qtd', ['48','49','58'].flatMap(c => [
+    {banca_id: B.Carlos, codigo: c, qtd_min: 1, qtd_max: 5, preco: 15, vigencia_inicio: '2026-08-25'},
+    {banca_id: B.Carlos, codigo: c, qtd_min: 6, qtd_max: 999999, preco: 13, vigencia_inicio: '2026-08-25'},
+    {banca_id: B.Carlos, codigo: c, qtd_min: 6, qtd_max: 999999, preco: 12, vigencia_inicio: '2026-11-25'}]));
+  const hist = [['2026-08-25',12812,80699,0,7954,74155,'Regra por quantidade do Carlos criada'],['2026-09-10',16686,84317.2,0,9979,75748.2,'8 bancas novas'],['2026-09-25',19209,105523.5,1410,6171,100762.2,'Jenifer volta; Stefane nova'],['2026-10-09',16057,101834.7,5344,5350,101828.7,'Daiane nova; Mina volta'],['2026-10-26',21657,108234.55,1622.1,8695,101161.65,'Danilo e Val novos'],['2026-11-10',18642,120811.35,1582.1,10890.9,111502.55,'25 brutos'],['2026-11-25',26055.3,115820,1632,9241.67,108210.33,'10 rodadas; Carlos 6+ passa a R$ 12']];
+  const fh = await DB.ins('fechamentos', hist.map(h => ({data: h[0], status: 'pago', legado: true, total_qtd: h[1], total_produtos: h[2], total_extras: h[3], total_descontos: h[4], total_pagar: h[5], observacao: h[6]})));
+  const f25 = fh[fh.length - 1].id;
+  await DB.ins('anotacoes', ['Luan — sem PIX desde 10/09/2026; anotação de 6,50 no cód. 10 não confirmada', 'Mina — cód. 97 sem preço', 'Marco Aurélio — OS 1313: código 95 ou 75?'].map(t => ({fechamento_id: f25, texto: t, situacao: 'aguardando'})));
+  await DB.ins('perfis', [{id: 'u-admin', email: 'admin@dulk.exemplo', nome: 'Administrador', papel: 'admin'}, {id: 'u-fin', email: 'financeiro@dulk.exemplo', nome: 'Analista financeira', papel: 'financeiro'}, {id: 'u-prod', email: 'producao@dulk.exemplo', nome: 'Produção', papel: 'producao'}]);
+  const [f] = await DB.ins('fechamentos', [{data: '2026-12-10', status: 'aberto', legado: false}]);
+  S.base = {bancas, apelidos: [], produtos: prods, precos: [], regras: [], fechamentos: []};
+  const brutos = [
+    ['CARLOS.xlsx', bruto('CARLOS', [['2801','48','CORTA VENTO CLASSICO MASC',4],['2802','48','CORTA VENTO CLASSICO MASC',30],['2803','49','CORTA VENTO CLASSICO FEM',12],['2804','58','CORTA VENTO CLASSICO INFANTIL',5],['2805','94','CALCA MOLETOM',18]])],
+    ['JENIFER.xlsx', bruto('JENIFER', [['2810','10','SHORT TACTEL MASC',120],['2811','21','SHORT LINHO FEM',80],['2812','256','ELASTIQUEIRA SHORT',200]])],
+    ['NARA.xlsx', bruto('NARA BONFIM', [['2820','10','SHORT TACTEL MASC',150],['2821','37','DTF SHORT ESTAMPADO','40,00']], [[1, 10, 'FRETE 80 REAIS']])],
+    ['GIOVANA.xlsx', bruto('GIOVANA MATOS', [['2830','11','SHORT TACTEL FEM',60],['2830','11','SHORT TACTEL FEM',60],['2831','155','SHORT TACTEL 155 MASC',45]], [[3, 10, 'masc 6,00']])],
+    ['REGINA.xlsx', bruto('REGINA', [['2840','11','SHORT TACTEL FEM',70]])],
+    ['REGINA 2.xlsx', bruto('REGINA', [['2840','11','SHORT TACTEL FEM',70],['2841','11','SHORT TACTEL FEM',30]])],
+    ['ELISANGELA.xlsx', bruto('ELISANGELA', [['2850','10','SHORT TACTEL MASC',61.3],['2851','21','SHORT LINHO FEM',40]])],
+    ['ROSANGELA.xlsx', bruto('BANCA ROSANGELA', [['2860','10','SHORT TACTEL MASC',90]])],
+    ['IGOR CORTE.xlsx', bruto('IGOR COSTURA', [['2870','155','SHORT TACTEL 155 MASC',50]])],
+    ['KAUA CORTE.xlsx', bruto('KAUA CORTE', [['2880','190','CORTE DE BLUSA MOLETOM',900]])],
+    ['GUILHERME.xlsx', bruto('GUILHERME', [['2890','10','SHORT TACTEL MASC',300],['2891','11','SHORT TACTEL FEM',250]])],
+    ['SANDRA.xlsx', bruto('SANDRA', [['2895','10','SHORT TACTEL MASC',110]])]];
+  let t0 = Date.parse('2026-12-10T09:00:00Z');
+  for (const [nome, aoa] of brutos) { await enviarBrutos([parseBruto(aoa, nome)], f.id); const a = DB.db.arquivos[DB.db.arquivos.length - 1]; a.enviado_em = new Date(t0 += 600000).toISOString(); a.enviado_por = 'u-prod'; }
+  await DB.ins('ajustes', [
+    {fechamento_id: f.id, banca_id: B['Guilherme Paulo (Interno)'], tipo: 'Adiantamento', valor: 1500, motivo: 'Adiantamento da quinzena (exemplo)', origem: 'Lançado no app'},
+    {fechamento_id: f.id, banca_id: B['Kauã Corte'], tipo: 'Extra', valor: 1632, motivo: 'Corte de corta-vento (exemplo)', origem: 'Lançado no app'},
+    {fechamento_id: f.id, banca_id: B.Carlos, tipo: 'Vale', valor: 150, motivo: 'Vale pedido em 03/12 (exemplo)', origem: 'Lançado no app'}]);
+  await DB.ins('descontos_programados', [{banca_id: B['Guilherme Paulo (Interno)'], nome: 'Empréstimo (exemplo)', descricao: 'Combinado em novembro', valor_total: 1200, parcelas: 3, inicio: '2026-12-10', ativo: true, criado_em: '2026-11-27T12:00:00Z'}]);
+  S.curId = f.id;
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+(async () => {
+  const c = cfg();
+  if (!c.url || !c.key) return iniciarDemo();
+  if (!window.supabase) { DB = {demo: true}; return telaLogin('Não foi possível carregar o Supabase (sem internet?).'); }
+  DB = SupaStore(window.supabase.createClient(c.url, c.key));
+  try { await iniciarSessao(); } catch (e) { telaLogin('Erro ao conectar: ' + e.message); }
+})();
+}
+</script>
+</body>
+</html>
