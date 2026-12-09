@@ -423,8 +423,11 @@ async function lerArquivos(files) {
   return out;
 }
 async function enviarBrutos(lista, fechId) {
-  const nomes = [...new Set(lista.flatMap(p => p.nomes.map(n)))];
-  const rec = new Map((nomes.length ? await DB.rpc('reconhecer_bancas', {nomes}) : []).map(r => [r.apelido_norm, r]));
+  // aceita o nome com ou sem o prefixo "BANCA " (ex.: "BANCA DENISE" = "DENISE")
+  const variantes = x => { const k = n(x), sem = k.replace(/^BANCA\s+/, ''); return [k, sem, 'BANCA ' + sem]; };
+  const nomes = [...new Set(lista.flatMap(p => p.nomes.flatMap(variantes)))];
+  const achados = new Map((nomes.length ? await DB.rpc('reconhecer_bancas', {nomes}) : []).map(r => [r.apelido_norm, r]));
+  const rec = new Map(lista.flatMap(p => p.nomes).map(x => [n(x), variantes(x).map(v => achados.get(v)).find(Boolean)]).filter(([, r]) => r));
   let linhas = 0, semBanca = 0;
   for (const p of lista) {
     const ids = [...new Set(p.nomes.map(x => rec.get(n(x))?.banca_id).filter(Boolean))];
@@ -436,8 +439,10 @@ async function enviarBrutos(lista, fechId) {
   return {arquivos: lista.length, linhas, semBanca};
 }
 async function importar(files) {
-  const fid = S.papel === 'producao' ? S.prodFech?.id : S.curId;
-  if (!fid) return toast('Não há fechamento aberto para receber as planilhas.', true);
+  const aberto = S.f?.fech?.status === 'aberto' && !S.f.fech.legado ? S.f.fech : (S.base?.fechamentos || []).find(f => f.status === 'aberto' && !f.legado);
+  const fid = S.papel === 'producao' ? S.prodFech?.id : aberto?.id;
+  if (!fid) return toast(S.papel === 'producao' ? 'Não há fechamento aberto para receber as planilhas.' : 'Não há fechamento aberto. Crie um em Fechamento › Novo fechamento e envie de novo.', true);
+  if (S.papel !== 'producao') { S.curId = fid; S.view = 'fechamento'; S.drawer = null; if (location.hash !== '#fechamento') history.replaceState(null, '', '#fechamento'); }
   try {
     toast('Lendo ' + files.length + ' arquivo(s)…');
     const lista = await lerArquivos(files);
@@ -460,7 +465,7 @@ function sugestao(texto) {
 
 /* ---------- telas ---------- */
 const VIEWS = () => S.papel === 'producao' ? [['enviar','Enviar planilhas']] :
-  [['fechamento','Fechamento'],['bancas','Bancas'],['precos','Tabela de preços'],['historico','Histórico'], ...(S.papel === 'admin' ? [['usuarios','Usuários'],['config','Importar']] : [])];
+  [['fechamento','Fechamento'],['bancas','Bancas'],['precos','Tabela de preços'],['historico','Histórico'], ...(S.papel === 'admin' ? [['usuarios','Usuários'],['config','Importar planilhas']] : [])];
 const ic = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONES = {
   fechamento: ic('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 13 2 2 4-4"/>'),
@@ -514,7 +519,7 @@ function vFech() {
     <div class="row"><h1>Fechamento de ${fd(F.data)}</h1><span class="pill p-${esc(F.status)}">${st}</span></div>
     <p class="sub">${ab ? (C.red.length ? `<span class="warn">${C.red.length} pendência(s) impedem a aprovação</span>` : 'Sem pendências bloqueantes') : F.status === 'aprovado' ? `Repasse: ${nPagos} de ${nPagar} bancas pagas` : 'Repasse concluído'}${F.legado ? ' · fechamento importado da planilha antiga' : ''}</p></div>
     <div class="row">
-      ${ab ? `<button class="btn" data-act="drawer" data-d="arq">Planilhas <span class="pill">${C.ativos.size}</span></button>` : ''}
+      ${ab ? `<button class="btn pri" data-act="drawer" data-d="arq">Enviar planilhas <span class="pill" style="background:rgba(255,255,255,.18);color:inherit">${C.ativos.size}</span></button>` : ''}
       <button class="btn" data-act="drawer" data-d="pend">Pendências ${pendPill(C, ab)}</button>
       <select id="selFech" aria-label="Fechamento">${opts}</select>
       <button class="btn" data-act="novoFech">Novo fechamento</button>
@@ -694,13 +699,19 @@ function vUsers() {
   </tbody></table></div>`;
 }
 function vConfig() {
-  return `<div class="head"><div><h1>Importar a planilha atual</h1><p class="sub">Use uma vez para trazer a base mestra do último arquivo <b>TABELA_PRECOS_BANCAS_DD-MM-AAAA.xlsx</b>: Cadastro de Bancas (com PIX e grafias), Tabela de Preços, Regras por Quantidade e o histórico de Vales e Descontos. Pode repetir: o que já existe é atualizado, sem duplicar.</p></div></div>
-  <div class="card" style="max-width:720px"><div class="cbody form">
+  const ab = S.base.fechamentos.find(f => f.status === 'aberto' && !f.legado);
+  return `<div class="head"><div><h1>Importar planilhas</h1><p class="sub">Envie aqui as planilhas de baixa que o sistema exporta (uma por banca, ou o .zip com todas). Elas entram no fechamento aberto.</p></div></div>
+  <div class="card" style="max-width:760px;margin-bottom:24px"><h3>Planilhas de baixa das bancas ${ab ? `<span class="pill p-aberto">vão para o fechamento de ${fd(ab.data)}</span>` : ''}</h3><div class="cbody">
+    ${ab ? `<label class="drop" id="drop"><input type="file" id="fileIn" multiple accept=".xlsx,.xls,.csv,.zip" hidden><b>Arraste as planilhas aqui</b><br><span class="small">ou clique para escolher · .xlsx ou .zip</span></label>`
+      : `<p class="muted" style="margin-top:0">Não há fechamento aberto. Crie o da quinzena primeiro; depois as planilhas podem ser enviadas aqui ou na própria tela do fechamento.</p><button class="btn pri" data-act="novoFech">Novo fechamento</button>`}
+  </div></div>
+  <details class="card" style="max-width:760px"><summary style="padding:16px 20px;font-weight:500">Base antiga (TABELA_PRECOS_BANCAS…xlsx) — já importada, só para uso excepcional</summary><div class="cbody form">
+    <p class="small muted" style="margin:0">Traz Cadastro de Bancas, Tabela de Preços, Regras e Vales de uma planilha de fechamento antiga. O que já existe é atualizado, sem duplicar.</p>
     <label>Arquivo .xlsx<input type="file" id="planIn" accept=".xlsx"></label>
     <label>Os preços e regras importados valem a partir de<input type="date" id="planVig" value="2026-11-25"></label>
-    <div><button class="btn pri" data-act="lerPlanilha">Ler planilha</button></div>
+    <div><button class="btn" data-act="lerPlanilha">Ler planilha</button></div>
     <div id="planRes"></div>
-  </div></div>`;
+  </div></details>`;
 }
 function vEnviar() {
   const f = S.prodFech, meus = S.meusArqs || [];
@@ -869,6 +880,8 @@ async function lerPlanilhaAtual() {
   const f = document.getElementById('planIn').files[0]; if (!f) return toast('Escolha o arquivo.', true);
   if (!window.XLSX) return toast('Biblioteca de planilhas indisponível.', true);
   const wb = XLSX.read(await f.arrayBuffer(), {type: 'array', cellDates: true});
+  const ehBruto = wb.SheetNames.some(sn => (XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, defval: ''})[0] || []).map(hk).includes('NOMEBANCA'));
+  if (ehBruto) return importar([f]);
   const aba = re => { const sn = wb.SheetNames.find(s => re.test(n(s))); return sn ? XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, defval: ''}) : null; };
   const out = {bancas: [], precos: [], regras: [], vales: [], avisos: []};
   const cad = aba(/CADASTRO/);
@@ -940,6 +953,8 @@ document.addEventListener('change', async e => {
 let buscaT; document.addEventListener('input', e => { if (e.target.id === 'busca') { S.busca = e.target.value; clearTimeout(buscaT); buscaT = setTimeout(() => { const pos = e.target.selectionStart; render(); const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }, 250); } });
 document.addEventListener('dragover', e => { const d = e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('on'); } });
 document.addEventListener('dragleave', e => { e.target.closest('#drop')?.classList.remove('on'); });
+document.addEventListener('dragover', e => { if (!e.target.closest('#drop') && gestor() && ['fechamento','config'].includes(S.view) && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (!e.target.closest('#drop') && gestor() && ['fechamento','config'].includes(S.view) && e.dataTransfer?.files?.length) { e.preventDefault(); return importar([...e.dataTransfer.files]); } });
 document.addEventListener('drop', e => { const d = e.target.closest('#drop'); if (!d) return; e.preventDefault(); d.classList.remove('on'); if (e.dataTransfer.files.length) importar([...e.dataTransfer.files]); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#ov')) closeModal(); else if (S.drawer) { S.drawer = null; render(); } } if (e.key === 'Enter' && e.target.id === 'lgSenha') A.entrar?.(); });
 window.addEventListener('hashchange', async () => { const h = location.hash.slice(1); if (!S.user || !VIEWS().find(v => v[0] === h)) return; S.view = h; if (h === 'usuarios') await carregarUsuarios(); render(); if (h === 'precos') { await carregarHistDesc(); render(); } });
